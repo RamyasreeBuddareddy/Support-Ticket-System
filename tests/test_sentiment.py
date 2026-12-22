@@ -184,6 +184,76 @@ def test_rule_based_fallback_sentiment_and_critical_priority() -> None:
     assert hack.customer_emotion == CustomerEmotion.NEUTRAL
 
 
+def test_rule_based_neutral_technical_and_billing_reports() -> None:
+    invoice = triage_with_rules(
+        "Invoice download issue",
+        "I am unable to download my monthly invoice. Please check this issue.",
+    )
+    assert invoice.category == TicketCategory.BILLING
+    assert invoice.priority == TicketPriority.MEDIUM
+    assert invoice.sentiment == TicketSentiment.NEUTRAL
+    assert invoice.customer_emotion == CustomerEmotion.NEUTRAL
+    assert invoice.sentiment_score == 0.0
+
+    not_working = triage_with_rules(
+        "Export button not working",
+        "The export button is not working on the dashboard. Please investigate.",
+    )
+    assert not_working.category == TicketCategory.TECHNICAL
+    assert not_working.priority == TicketPriority.MEDIUM
+    assert not_working.sentiment == TicketSentiment.NEUTRAL
+    assert not_working.customer_emotion == CustomerEmotion.NEUTRAL
+
+    # Urgency/billing severity must NOT force Negative sentiment when tone is factual.
+    double_charge = triage_with_rules(
+        "Double charged",
+        "My card was charged twice for the last invoice. Please refund one charge.",
+    )
+    assert double_charge.category == TicketCategory.BILLING
+    assert double_charge.priority == TicketPriority.HIGH
+    assert double_charge.sentiment == TicketSentiment.NEUTRAL
+    assert double_charge.customer_emotion == CustomerEmotion.NEUTRAL
+
+
+def test_rule_based_frustrated_and_positive_feedback() -> None:
+    frustrated = triage_with_rules(
+        "Repeated issue",
+        "I am extremely frustrated. I have reported this issue several times and nobody has fixed it.",
+    )
+    assert frustrated.sentiment == TicketSentiment.NEGATIVE
+    assert frustrated.customer_emotion == CustomerEmotion.FRUSTRATED
+    assert frustrated.sentiment_score is not None and frustrated.sentiment_score < 0
+
+    satisfied = triage_with_rules(
+        "Great service",
+        "Thank you for resolving this quickly, I really appreciate the helpful support.",
+    )
+    assert satisfied.sentiment == TicketSentiment.POSITIVE
+    assert satisfied.customer_emotion == CustomerEmotion.SATISFIED
+    assert satisfied.sentiment_score is not None and satisfied.sentiment_score > 0
+
+
+def test_ai_prompt_distinguishes_neutral_reporting_from_frustration() -> None:
+    from app.services.ai_triage import SYSTEM_PROMPT
+
+    assert "factual problem reporting" in SYSTEM_PROMPT.lower()
+    assert "do not confuse ticket urgency with customer sentiment" in SYSTEM_PROMPT.lower()
+    assert "unable to download my monthly invoice" in SYSTEM_PROMPT.lower()
+    assert "extremely frustrated" in SYSTEM_PROMPT.lower()
+    assert "critical" in SYSTEM_PROMPT.lower()
+
+
+def test_frontend_date_formatter_specifies_12h_time_and_handles_invalid_inputs() -> None:
+    from pathlib import Path
+
+    js = Path("app/static/app.js").read_text(encoding="utf-8")
+    assert 'hour: "numeric"' in js
+    assert 'minute: "2-digit"' in js
+    assert 'second: "2-digit"' in js
+    assert "hour12: true" in js
+    assert 'if (!isoString) return "—"' in js
+
+
 def test_sentiment_api_response_filter_override_and_analytics(
     client: TestClient,
     user_headers: dict[str, str],

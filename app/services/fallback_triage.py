@@ -166,7 +166,8 @@ LOW_PRIORITY_KEYWORDS: list[str] = [
     "love the",
 ]
 
-# Emotion rules reflect tone/wording only (NOT security severity words like "hacked").
+# Emotion rules reflect explicit tone/wording ONLY — never factual issue terms
+# like "not working", "double charged", "error", or security terms like "hacked".
 ANGRY_EMOTION_KEYWORDS: list[str] = [
     "furious",
     "outraged",
@@ -188,6 +189,7 @@ ANGRY_EMOTION_KEYWORDS: list[str] = [
 FRUSTRATED_EMOTION_KEYWORDS: list[str] = [
     "frustrated",
     "frustrating",
+    "extremely frustrated",
     "annoyed",
     "annoying",
     "fed up",
@@ -196,17 +198,15 @@ FRUSTRATED_EMOTION_KEYWORDS: list[str] = [
     "still not",
     "keeps crashing",
     "keep crashing",
+    "several times",
     "multiple times",
+    "nobody has fixed",
+    "no one has fixed",
     "no response",
     "useless",
     "stuck",
     "disappointed",
-    "not working",
-    "double charged",
-    "charged twice",
-    "overcharged",
-    "damaged",
-    "never arrived",
+    "disappointing",
 ]
 
 WORRIED_EMOTION_KEYWORDS: list[str] = [

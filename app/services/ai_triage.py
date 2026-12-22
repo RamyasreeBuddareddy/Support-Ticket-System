@@ -31,13 +31,31 @@ Rules:
 - `sentiment` must be one of: Positive, Neutral, Negative.
 - `customer_emotion` must be one of: Happy, Satisfied, Neutral, Frustrated, Angry, Worried.
 - `sentiment_score` must be a number from -1.0 (very negative) to 1.0 (very positive), or null if uncertain.
-- IMPORTANT: Sentiment alone must NOT determine priority. Consider the actual issue,
-  security risks, urgency, and impact:
+- IMPORTANT — Sentiment vs. Problem Reporting:
+  * Distinguish factual problem reporting from emotional dissatisfaction.
+  * A customer calmly reporting a technical, billing, account, or delivery issue and asking
+    for help is "Neutral" sentiment (emotion: "Neutral"), NOT "Negative" or "Frustrated".
+  * Use "Negative" ONLY when the message clearly expresses dissatisfaction, anger,
+    frustration, disappointment, or worry.
+  * Use "Positive" when the message expresses thanks, praise, satisfaction, or happiness.
+  * Do NOT confuse ticket urgency with customer sentiment.
+- IMPORTANT — Priority vs. Sentiment:
+  * Sentiment alone must NOT determine priority. Consider the actual issue,
+    security risks, urgency, and impact:
   * A calm/neutral report of account hacking, unauthorized access, fraud, data breach,
     or complete production outage MUST be rated "Critical" even if sentiment is "Neutral".
   * Urgent billing/login blockers or crashes affecting usage are "High".
-  * Standard bugs or delivery delays are "Medium".
+  * Standard bugs, invoice download issues, or delivery delays are "Medium".
   * Polite feature requests, questions, or minor cosmetic typos are "Low" (even if the user sounds annoyed).
+- Examples:
+  * "I am unable to download my monthly invoice. Please check this issue."
+    -> category: "Billing", priority: "Medium", sentiment: "Neutral", customer_emotion: "Neutral", sentiment_score: 0.0
+  * "I am extremely frustrated. I have reported this issue several times and nobody has fixed it."
+    -> sentiment: "Negative", customer_emotion: "Frustrated", sentiment_score: -0.75
+  * "My account was hacked yesterday. Please check access logs."
+    -> category: "Account", priority: "Critical", sentiment: "Neutral", customer_emotion: "Neutral", sentiment_score: 0.0
+  * "Thank you for the fast help, everything works great!"
+    -> sentiment: "Positive", customer_emotion: "Satisfied", sentiment_score: 0.75
 - Do not include markdown fences or any text outside the JSON object.
 """
 

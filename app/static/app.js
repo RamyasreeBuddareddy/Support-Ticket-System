@@ -103,6 +103,10 @@ const titleInput = document.getElementById("ticket-title");
 const descriptionInput = document.getElementById("ticket-description");
 const charCounter = document.getElementById("char-counter");
 const submitBtn = document.getElementById("submit-btn");
+const aiPreviewStatusEl = document.getElementById("ai-preview-status");
+const aiPreviewEmptyEl = document.getElementById("ai-preview-empty");
+const aiPreviewLoadingEl = document.getElementById("ai-preview-loading");
+const aiPreviewResultEl = document.getElementById("ai-preview-result");
 
 // Tickets view
 const ticketsTbody = document.getElementById("tickets-tbody");
@@ -254,15 +258,29 @@ function createElement(tag, className, text) {
 }
 
 function formatDate(isoString) {
+  if (!isoString) return "—";
   const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) return isoString;
-  return date.toLocaleString();
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleString("en-US", {
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  });
 }
 
 function formatShortDate(isoString) {
+  if (!isoString) return "—";
   const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) return isoString;
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 
 function formatAvgResolution(hours) {
@@ -388,6 +406,7 @@ function updateViewForAuth() {
     ticketsTbody.replaceChildren();
     recentTicketsTbody.replaceChildren();
     destroyAllCharts();
+    resetAiPreview();
     navAnalytics.classList.add("hidden");
     dashboardAdminStrip.classList.add("hidden");
   }
@@ -1199,6 +1218,100 @@ async function deleteTicket(ticketId) {
   }
 }
 
+// --- AI Analysis Preview Panel (New Ticket Page) ---
+function resetAiPreview() {
+  aiPreviewStatusEl.textContent = "Waiting";
+  aiPreviewStatusEl.className = "badge badge-preview-idle";
+  aiPreviewEmptyEl.classList.remove("hidden");
+  aiPreviewLoadingEl.classList.add("hidden");
+  aiPreviewResultEl.classList.add("hidden");
+  aiPreviewResultEl.replaceChildren();
+}
+
+function setAiPreviewLoading() {
+  aiPreviewStatusEl.textContent = "Analyzing...";
+  aiPreviewStatusEl.className = "badge badge-preview-busy";
+  aiPreviewEmptyEl.classList.add("hidden");
+  aiPreviewLoadingEl.classList.remove("hidden");
+  aiPreviewResultEl.classList.add("hidden");
+  aiPreviewResultEl.replaceChildren();
+}
+
+function renderAiPreviewResult(ticket) {
+  aiPreviewStatusEl.textContent = ticket.triage_source === "ai" ? "AI Analyzed" : "rule-based";
+  aiPreviewStatusEl.className = `badge badge-source-${ticket.triage_source}`;
+
+  aiPreviewEmptyEl.classList.add("hidden");
+  aiPreviewLoadingEl.classList.add("hidden");
+  aiPreviewResultEl.replaceChildren();
+
+  // Ticket header row
+  const metaRow = createElement("div", "ai-result-meta");
+  metaRow.appendChild(createElement("span", "muted", `Ticket #${ticket.id} created`));
+  metaRow.appendChild(
+    createElement("span", `badge badge-status-${ticket.status.toLowerCase().replace(/\s+/g, "-")}`, ticket.status)
+  );
+  aiPreviewResultEl.appendChild(metaRow);
+  aiPreviewResultEl.appendChild(createElement("h3", "ai-result-title", ticket.title));
+
+  // AI-generated summary
+  const summarySec = createElement("div", "detail-section");
+  summarySec.appendChild(createElement("h3", "", "AI-Generated Summary"));
+  summarySec.appendChild(createElement("div", "summary-callout", ticket.summary));
+  aiPreviewResultEl.appendChild(summarySec);
+
+  // 2x2 grid: Sentiment, Customer Emotion, Recommended Priority, Category
+  const grid = createElement("div", "ai-result-grid");
+
+  const sentCard = createElement("div", "detail-kv");
+  sentCard.appendChild(createElement("span", "detail-kv-label", "Sentiment"));
+  const sentVal = ticket.sentiment || "Neutral";
+  const scoreText =
+    ticket.sentiment_score !== null && ticket.sentiment_score !== undefined
+      ? ` (${ticket.sentiment_score.toFixed(2)})`
+      : "";
+  sentCard.appendChild(
+    createElement("span", `badge badge-sentiment-${sentVal.toLowerCase()}`, `${sentVal}${scoreText}`)
+  );
+  grid.appendChild(sentCard);
+
+  const emoCard = createElement("div", "detail-kv");
+  emoCard.appendChild(createElement("span", "detail-kv-label", "Customer Emotion"));
+  const emoVal = ticket.customer_emotion || "Neutral";
+  emoCard.appendChild(createElement("span", `badge badge-emotion-${emoVal.toLowerCase()}`, emoVal));
+  grid.appendChild(emoCard);
+
+  const prioCard = createElement("div", "detail-kv");
+  prioCard.appendChild(createElement("span", "detail-kv-label", "Recommended Priority"));
+  const recPrio = ticket.recommended_priority || ticket.priority;
+  prioCard.appendChild(createElement("span", `badge badge-priority-${recPrio.toLowerCase()}`, recPrio));
+  grid.appendChild(prioCard);
+
+  const catCard = createElement("div", "detail-kv");
+  catCard.appendChild(createElement("span", "detail-kv-label", "Ticket Category"));
+  catCard.appendChild(createElement("span", "badge badge-category", ticket.category));
+  grid.appendChild(catCard);
+
+  aiPreviewResultEl.appendChild(grid);
+
+  // Action buttons
+  const actions = createElement("div", "ai-result-actions");
+  const detailsBtn = createElement("button", "btn btn-primary btn-sm", "View Full Details");
+  detailsBtn.type = "button";
+  detailsBtn.addEventListener("click", () => openTicketDrawer(ticket));
+
+  const listBtn = createElement("button", "btn btn-secondary btn-sm", "Go to Tickets");
+  listBtn.type = "button";
+  listBtn.addEventListener("click", () => switchView("tickets"));
+
+  actions.appendChild(detailsBtn);
+  actions.appendChild(listBtn);
+  aiPreviewResultEl.appendChild(actions);
+
+  // Re-trigger subtle reveal animation cleanly
+  aiPreviewResultEl.classList.remove("hidden");
+}
+
 // --- Create Ticket Form ---
 descriptionInput.addEventListener("input", () => {
   charCounter.textContent = `${descriptionInput.value.length} / 2000`;
@@ -1215,6 +1328,7 @@ createForm.addEventListener("submit", async (event) => {
 
   submitBtn.disabled = true;
   submitBtn.textContent = "Triaging...";
+  setAiPreviewLoading();
   try {
     const response = await apiFetch("/tickets", {
       method: "POST",
@@ -1226,14 +1340,15 @@ createForm.addEventListener("submit", async (event) => {
     createForm.reset();
     charCounter.textContent = "0 / 2000";
     currentPage = 1;
+    // Display the actual backend AI analysis directly in the right-hand preview panel.
+    renderAiPreviewResult(created);
     showBanner(
       `Ticket #${created.id} created (${created.category} / ${created.priority} / ${created.sentiment}).`,
       "success"
     );
     await refreshAll();
-    switchView("tickets");
-    openTicketDrawer(created);
   } catch (err) {
+    resetAiPreview();
     if (err.message !== "Unauthorized") {
       showBanner(err.message || "Could not create ticket.", "error");
     }

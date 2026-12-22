@@ -377,46 +377,127 @@
           </div>
         </section>
 
-        <!-- VIEW 3: NEW TICKET -->
+        <!-- VIEW 3: NEW TICKET (Balanced Two-Column Layout) -->
         <section id="view-create" class="view-panel hidden">
-          <div class="card create-card">
-            <div class="card-header">
-              <div>
-                <h2>Submit a Support Ticket</h2>
-                <p class="card-sub">Groq AI automatically summarizes your issue, detects sentiment &amp; emotion, and recommends priority (with rule-based fallback).</p>
-              </div>
-            </div>
-            <form id="create-ticket-form" novalidate>
-              <div class="form-group">
-                <label for="ticket-title">Ticket Title</label>
-                <input
-                  type="text"
-                  id="ticket-title"
-                  name="title"
-                  maxlength="200"
-                  placeholder="e.g., Account hacked or double charged for subscription"
-                  required
-                />
-              </div>
-              <div class="form-group">
-                <div class="label-row">
-                  <label for="ticket-description">Description</label>
-                  <span id="char-counter" class="char-counter">0 / 2000</span>
+          <div class="create-grid">
+            <!-- Left Column: Ticket Submission Form -->
+            <div class="card create-form-card">
+              <div class="card-header">
+                <div>
+                  <span class="pill-eyebrow create-eyebrow">New Request</span>
+                  <h2>Submit a Support Ticket</h2>
+                  <p class="card-sub">Describe the issue clearly so Groq AI can summarize, classify, detect sentiment, and recommend priority.</p>
                 </div>
-                <textarea
-                  id="ticket-description"
-                  name="description"
-                  rows="6"
-                  maxlength="2000"
-                  placeholder="Describe the issue clearly, including any error messages, urgency, or impact..."
-                  required
-                ></textarea>
               </div>
-              <div class="form-actions">
-                <button type="submit" id="submit-btn" class="btn btn-primary">Submit Ticket</button>
-                <span class="hint">Priority considers security risk, urgency, and impact—not sentiment alone.</span>
+              <form id="create-ticket-form" novalidate>
+                <div class="form-group">
+                  <label for="ticket-title">Ticket Title</label>
+                  <input
+                    type="text"
+                    id="ticket-title"
+                    name="title"
+                    maxlength="200"
+                    placeholder="e.g., Account hacked or double charged for subscription"
+                    required
+                  />
+                </div>
+                <div class="form-group">
+                  <div class="label-row">
+                    <label for="ticket-description">Description</label>
+                    <span id="char-counter" class="char-counter">0 / 2000</span>
+                  </div>
+                  <textarea
+                    id="ticket-description"
+                    name="description"
+                    rows="7"
+                    maxlength="2000"
+                    placeholder="Describe the issue clearly, including any error messages, urgency, or impact..."
+                    required
+                  ></textarea>
+                </div>
+                <div class="create-tips" aria-label="Tips for better triage">
+                  <span class="tip-chip">Include error codes</span>
+                  <span class="tip-chip">Mention urgency or security risk</span>
+                  <span class="tip-chip">Describe business impact</span>
+                </div>
+                <div class="form-actions">
+                  <button type="submit" id="submit-btn" class="btn btn-primary">Submit Ticket</button>
+                  <span class="hint">Priority considers security risk, urgency, and impact—not sentiment alone.</span>
+                </div>
+              </form>
+            </div>
+
+            <!-- Right Column: AI Analysis Preview Panel -->
+            <aside class="card ai-preview-card" aria-labelledby="ai-preview-heading" aria-live="polite">
+              <div class="ai-preview-header">
+                <div class="ai-preview-title-wrap">
+                  <span class="ai-sparkle-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/>
+                    </svg>
+                  </span>
+                  <div>
+                    <h2 id="ai-preview-heading">AI Analysis Preview</h2>
+                    <p class="card-sub">Live triage output returned after submission.</p>
+                  </div>
+                </div>
+                <span id="ai-preview-status" class="badge badge-preview-idle">Waiting</span>
               </div>
-            </form>
+
+              <!-- Empty state (before submission) -->
+              <div id="ai-preview-empty" class="ai-preview-empty">
+                <div class="ai-empty-orb" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/>
+                  </svg>
+                </div>
+                <h3>AI will analyze your ticket</h3>
+                <p>Submit the form on the left to generate a real-time summary, detect sentiment and customer emotion, assign a category, and recommend priority.</p>
+                <div class="ai-placeholder-grid">
+                  <div class="ai-placeholder-item ai-placeholder-wide">
+                    <span class="detail-kv-label">AI-Generated Summary</span>
+                    <span class="ai-placeholder-line"></span>
+                    <span class="ai-placeholder-line short"></span>
+                  </div>
+                  <div class="ai-placeholder-item">
+                    <span class="detail-kv-label">Sentiment</span>
+                    <span class="ai-placeholder-pill"></span>
+                  </div>
+                  <div class="ai-placeholder-item">
+                    <span class="detail-kv-label">Customer Emotion</span>
+                    <span class="ai-placeholder-pill"></span>
+                  </div>
+                  <div class="ai-placeholder-item">
+                    <span class="detail-kv-label">Recommended Priority</span>
+                    <span class="ai-placeholder-pill"></span>
+                  </div>
+                  <div class="ai-placeholder-item">
+                    <span class="detail-kv-label">Ticket Category</span>
+                    <span class="ai-placeholder-pill"></span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Loading state (while POST /tickets is running) -->
+              <div id="ai-preview-loading" class="ai-preview-loading hidden">
+                <div class="ai-spinner" aria-hidden="true"></div>
+                <h3>Analyzing ticket with AI...</h3>
+                <p>Summarizing complaint, evaluating sentiment, and checking priority signals.</p>
+                <div class="ai-placeholder-grid">
+                  <div class="ai-placeholder-item ai-placeholder-wide">
+                    <span class="ai-shimmer-line"></span>
+                    <span class="ai-shimmer-line short"></span>
+                  </div>
+                  <div class="ai-placeholder-item"><span class="ai-shimmer-pill"></span></div>
+                  <div class="ai-placeholder-item"><span class="ai-shimmer-pill"></span></div>
+                  <div class="ai-placeholder-item"><span class="ai-shimmer-pill"></span></div>
+                  <div class="ai-placeholder-item"><span class="ai-shimmer-pill"></span></div>
+                </div>
+              </div>
+
+              <!-- Populated result state (rendered safely via DOM APIs in app.js) -->
+              <div id="ai-preview-result" class="ai-preview-result hidden"></div>
+            </aside>
           </div>
         </section>
 
