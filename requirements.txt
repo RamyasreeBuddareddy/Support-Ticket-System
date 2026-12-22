@@ -1,0 +1,17 @@
+# Core API & database (Stage 1)
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+sqlalchemy>=2.0.35
+pydantic>=2.9.0
+python-dotenv>=1.0.1
+
+# AI integration (Stage 2)
+groq>=0.11.0
+
+# Auth & security (JWT + bcrypt password hashing)
+PyJWT>=2.9.0
+bcrypt>=4.2.0
+
+# Testing (Stage 4)
+pytest>=8.3.0
+httpx>=0.27.0
