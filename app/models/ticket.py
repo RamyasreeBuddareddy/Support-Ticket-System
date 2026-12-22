@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import CheckConstraint, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -30,8 +30,24 @@ class Ticket(Base):
             name="ck_tickets_category",
         ),
         CheckConstraint(
-            "priority IN ('Low', 'Medium', 'High')",
+            "priority IN ('Low', 'Medium', 'High', 'Critical')",
             name="ck_tickets_priority",
+        ),
+        CheckConstraint(
+            "recommended_priority IN ('Low', 'Medium', 'High', 'Critical')",
+            name="ck_tickets_recommended_priority",
+        ),
+        CheckConstraint(
+            "sentiment IN ('Positive', 'Neutral', 'Negative')",
+            name="ck_tickets_sentiment",
+        ),
+        CheckConstraint(
+            "customer_emotion IN ('Happy', 'Satisfied', 'Neutral', 'Frustrated', 'Angry', 'Worried')",
+            name="ck_tickets_customer_emotion",
+        ),
+        CheckConstraint(
+            "sentiment_score IS NULL OR (sentiment_score >= -1.0 AND sentiment_score <= 1.0)",
+            name="ck_tickets_sentiment_score",
         ),
         CheckConstraint(
             "status IN ('Open', 'In Progress', 'Resolved')",
@@ -55,9 +71,28 @@ class Ticket(Base):
     description: Mapped[str] = mapped_column(Text, nullable=False)
     summary: Mapped[str] = mapped_column(Text, nullable=False)
 
-    # Indexed because users filter tickets and build dashboard stats on these three columns.
+    # Indexed because users filter tickets and build dashboard stats on these columns.
     category: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
-    priority: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
+    priority: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    recommended_priority: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="Medium",
+    )
+    sentiment: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="Neutral",
+        index=True,
+    )
+    customer_emotion: Mapped[str] = mapped_column(
+        String(30),
+        nullable=False,
+        default="Neutral",
+    )
+    # Optional score from -1.0 (very negative) to +1.0 (very positive).
+    sentiment_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+
     status: Mapped[str] = mapped_column(
         String(20),
         nullable=False,
@@ -66,7 +101,7 @@ class Ticket(Base):
     )
 
     # Records whether the ticket was originally triaged by AI or keyword fallback.
-    # Kept unchanged when a user manually corrects category or priority.
+    # Kept unchanged when an admin manually corrects category or priority.
     triage_source: Mapped[str] = mapped_column(String(20), nullable=False)
 
     created_at: Mapped[datetime] = mapped_column(

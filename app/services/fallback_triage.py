@@ -1,10 +1,12 @@
-"""Keyword-based fallback triage service used when the Groq AI call fails."""
+"""Keyword-based fallback triage and sentiment service used when Groq AI fails."""
 
 import re
 
 from app.schemas.ticket import (
+    CustomerEmotion,
     TicketCategory,
     TicketPriority,
+    TicketSentiment,
     TriageResult,
     TriageSource,
 )
@@ -73,6 +75,8 @@ CATEGORY_KEYWORDS: dict[TicketCategory, list[str]] = {
         "banned",
         "profile",
         "hacked",
+        "compromised",
+        "unauthorized",
         "username",
     ],
     TicketCategory.DELIVERY: [
@@ -95,6 +99,28 @@ CATEGORY_KEYWORDS: dict[TicketCategory, list[str]] = {
     ],
 }
 
+# Issue/security/impact-driven priority rules (independent of customer sentiment tone).
+CRITICAL_PRIORITY_KEYWORDS: list[str] = [
+    "hacked",
+    "account takeover",
+    "compromised",
+    "unauthorized access",
+    "unauthorized transaction",
+    "security breach",
+    "data breach",
+    "data leak",
+    "fraud",
+    "stolen account",
+    "ransomware",
+    "phishing",
+    "production outage",
+    "system outage",
+    "complete outage",
+    "total outage",
+    "payment gateway down",
+    "all users down",
+]
+
 HIGH_PRIORITY_KEYWORDS: list[str] = [
     "urgent",
     "asap",
@@ -102,9 +128,7 @@ HIGH_PRIORITY_KEYWORDS: list[str] = [
     "critical",
     "outage",
     "down",
-    "hacked",
     "unauthorized",
-    "fraud",
     "double charged",
     "charged twice",
     "emergency",
@@ -115,6 +139,11 @@ HIGH_PRIORITY_KEYWORDS: list[str] = [
     "security",
     "lost money",
     "severe",
+    "error 500",
+    "500",
+    "crash",
+    "crashes",
+    "crashed",
 ]
 
 LOW_PRIORITY_KEYWORDS: list[str] = [
@@ -130,6 +159,96 @@ LOW_PRIORITY_KEYWORDS: list[str] = [
     "just wondering",
     "small issue",
     "question",
+    "thank you",
+    "thanks",
+    "appreciate",
+    "great service",
+    "love the",
+]
+
+# Emotion rules reflect tone/wording only (NOT security severity words like "hacked").
+ANGRY_EMOTION_KEYWORDS: list[str] = [
+    "furious",
+    "outraged",
+    "unacceptable",
+    "ridiculous",
+    "scam",
+    "worst",
+    "terrible",
+    "horrible",
+    "angry",
+    "disgusted",
+    "hate",
+    "pathetic",
+    "lawsuit",
+    "theft",
+    "cheated",
+]
+
+FRUSTRATED_EMOTION_KEYWORDS: list[str] = [
+    "frustrated",
+    "frustrating",
+    "annoyed",
+    "annoying",
+    "fed up",
+    "tired of",
+    "still broken",
+    "still not",
+    "keeps crashing",
+    "keep crashing",
+    "multiple times",
+    "no response",
+    "useless",
+    "stuck",
+    "disappointed",
+    "not working",
+    "double charged",
+    "charged twice",
+    "overcharged",
+    "damaged",
+    "never arrived",
+]
+
+WORRIED_EMOTION_KEYWORDS: list[str] = [
+    "worried",
+    "concerned",
+    "anxious",
+    "afraid",
+    "scared",
+    "nervous",
+    "panic",
+    "suspicious",
+    "missing money",
+    "lost my",
+]
+
+HAPPY_EMOTION_KEYWORDS: list[str] = [
+    "love",
+    "awesome",
+    "amazing",
+    "fantastic",
+    "excellent",
+    "wonderful",
+    "happy",
+    "delighted",
+    "brilliant",
+    "best",
+]
+
+SATISFIED_EMOTION_KEYWORDS: list[str] = [
+    "thank you",
+    "thanks",
+    "thankful",
+    "appreciate",
+    "satisfied",
+    "helpful",
+    "great support",
+    "good job",
+    "works great",
+    "working great",
+    "pleased",
+    "smooth",
+    "great",
 ]
 
 
@@ -151,7 +270,6 @@ def _build_two_line_summary(title: str, description: str) -> str:
         clean_title = clean_title[:117] + "..."
 
     clean_desc = " ".join(description.split())
-    # Grab the first sentence if reasonably short; otherwise truncate.
     first_sentence = re.split(r"(?<=[.!?])\s+", clean_desc, maxsplit=1)[0]
     if len(first_sentence) > 160:
         first_sentence = first_sentence[:157] + "..."
@@ -174,7 +292,9 @@ def _classify_category(text: str) -> TicketCategory:
 
 
 def _classify_priority(text: str) -> TicketPriority:
-    """Assign High for urgent signals, Low for minor questions, else Medium."""
+    """Assign priority based on security risk, urgency, and impact (not tone alone)."""
+    if _count_keyword_matches(text, CRITICAL_PRIORITY_KEYWORDS) > 0:
+        return TicketPriority.CRITICAL
     if _count_keyword_matches(text, HIGH_PRIORITY_KEYWORDS) > 0:
         return TicketPriority.HIGH
     if _count_keyword_matches(text, LOW_PRIORITY_KEYWORDS) > 0:
@@ -182,12 +302,34 @@ def _classify_priority(text: str) -> TicketPriority:
     return TicketPriority.MEDIUM
 
 
+def _classify_sentiment(text: str) -> tuple[TicketSentiment, CustomerEmotion, float]:
+    """Detect customer sentiment, emotion, and a conservative fallback score (-1.0 to 1.0).
+
+    Negative emotion cues take precedence over positive cues in mixed complaints.
+    """
+    if _count_keyword_matches(text, ANGRY_EMOTION_KEYWORDS) > 0:
+        return TicketSentiment.NEGATIVE, CustomerEmotion.ANGRY, -0.85
+    if _count_keyword_matches(text, FRUSTRATED_EMOTION_KEYWORDS) > 0:
+        return TicketSentiment.NEGATIVE, CustomerEmotion.FRUSTRATED, -0.6
+    if _count_keyword_matches(text, WORRIED_EMOTION_KEYWORDS) > 0:
+        return TicketSentiment.NEGATIVE, CustomerEmotion.WORRIED, -0.45
+    if _count_keyword_matches(text, HAPPY_EMOTION_KEYWORDS) > 0:
+        return TicketSentiment.POSITIVE, CustomerEmotion.HAPPY, 0.8
+    if _count_keyword_matches(text, SATISFIED_EMOTION_KEYWORDS) > 0:
+        return TicketSentiment.POSITIVE, CustomerEmotion.SATISFIED, 0.55
+    return TicketSentiment.NEUTRAL, CustomerEmotion.NEUTRAL, 0.0
+
+
 def triage_with_rules(title: str, description: str) -> TriageResult:
-    """Triage a support ticket using deterministic keyword rules."""
+    """Triage a support ticket and detect sentiment using deterministic keyword rules."""
     combined_text = f"{title} {description}".lower()
+    sentiment, emotion, score = _classify_sentiment(combined_text)
     return TriageResult(
         summary=_build_two_line_summary(title, description),
         category=_classify_category(combined_text),
         priority=_classify_priority(combined_text),
+        sentiment=sentiment,
+        customer_emotion=emotion,
+        sentiment_score=score,
         triage_source=TriageSource.RULE_BASED,
     )

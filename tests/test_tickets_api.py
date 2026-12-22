@@ -236,7 +236,7 @@ def test_filter_search_and_stats(client: TestClient, admin_headers: dict[str, st
         "Delivery": 1,
         "Other": 0,
     }
-    assert stats["by_priority"] == {"Low": 1, "Medium": 1, "High": 1}
+    assert stats["by_priority"] == {"Low": 1, "Medium": 1, "High": 1, "Critical": 0}
 
 
 def test_pagination_with_filters_and_bounds(client: TestClient, user_headers: dict[str, str]) -> None:

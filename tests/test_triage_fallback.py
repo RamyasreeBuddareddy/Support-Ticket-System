@@ -78,7 +78,7 @@ def test_invalid_json_uses_fallback() -> None:
 def test_invalid_category_or_priority_uses_fallback() -> None:
     bad_outputs = [
         json.dumps({"summary": "A\nB", "category": "Shipping", "priority": "High"}),
-        json.dumps({"summary": "A\nB", "category": "Billing", "priority": "Critical"}),
+        json.dumps({"summary": "A\nB", "category": "Billing", "priority": "Urgent"}),
         json.dumps({"summary": "   ", "category": "Billing", "priority": "High"}),
         json.dumps(["not", "an", "object"]),
         None,

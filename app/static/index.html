@@ -14,223 +14,516 @@
     })();
   </script>
   <link rel="stylesheet" href="/static/styles.css" />
+  <!-- Lightweight Chart.js for interactive analytics charts (graceful fallback if offline) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
 </head>
 <body>
-  <div class="container">
-    <header class="page-header">
-      <div>
-        <h1>Support Ticket Triage System</h1>
-        <p class="subtitle">Submit complaints, auto-summarize and classify them, and track resolution.</p>
+  <!-- Global toast notification banner (text inserted safely via textContent) -->
+  <div id="feedback-banner" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- AUTH VIEW (shown when logged out) -->
+  <div id="auth-section" class="auth-shell">
+    <div class="auth-topbar">
+      <div class="brand-lockup">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3a2 2 0 1 0 0 4v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a2 2 0 1 0 0-4V7z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+        </div>
+        <span class="brand-name">TriageAI</span>
       </div>
-      <div class="header-actions">
-        <button type="button" id="theme-toggle-btn" class="btn btn-secondary" aria-label="Toggle dark or light mode">
-          Dark Mode
-        </button>
-        <a class="docs-link" href="/docs" target="_blank" rel="noopener noreferrer">API Docs</a>
-        <div id="user-bar" class="user-bar hidden">
-          <span id="current-user-email" class="user-email"></span>
-          <span id="current-user-role" class="badge"></span>
-          <button type="button" id="logout-btn" class="btn btn-secondary">Logout</button>
-        </div>
+      <button type="button" id="auth-theme-toggle-btn" class="btn btn-ghost btn-sm" aria-label="Toggle dark or light mode">
+        Dark Mode
+      </button>
+    </div>
+
+    <div class="auth-container">
+      <div class="auth-pitch">
+        <span class="pill-eyebrow">Support Ticket Triage System</span>
+        <h1>Intelligent triage, sentiment insight, and faster resolution.</h1>
+        <p>Automatically summarize complaints, detect customer emotion, prioritize critical security issues, and track every status change in one enterprise workspace.</p>
+        <ul class="pitch-list">
+          <li>Groq AI triage with deterministic keyword fallback</li>
+          <li>Real-time sentiment &amp; customer emotion analytics</li>
+          <li>Role-based access control with full audit history</li>
+        </ul>
       </div>
-    </header>
 
-    <!-- Status notification banner (text inserted safely via textContent) -->
-    <div id="feedback-banner" class="banner hidden" role="status" aria-live="polite"></div>
+      <section class="card auth-card" aria-labelledby="auth-heading">
+        <div class="auth-tabs" role="tablist">
+          <button type="button" id="tab-login" class="auth-tab active" role="tab" aria-selected="true">Login</button>
+          <button type="button" id="tab-register" class="auth-tab" role="tab" aria-selected="false">Register</button>
+        </div>
+        <h2 id="auth-heading">Sign in to your account</h2>
+        <p id="auth-subheading" class="auth-sub">Enter your credentials to access your support workspace.</p>
 
-    <!-- Auth section (shown when logged out) -->
-    <section id="auth-section" class="card auth-card" aria-labelledby="auth-heading">
-      <div class="auth-tabs" role="tablist">
-        <button type="button" id="tab-login" class="auth-tab active" role="tab" aria-selected="true">Login</button>
-        <button type="button" id="tab-register" class="auth-tab" role="tab" aria-selected="false">Register</button>
-      </div>
-      <h2 id="auth-heading">Sign in to your account</h2>
-      <form id="auth-form" novalidate>
-        <div class="form-group">
-          <label for="auth-email">Email</label>
-          <input type="email" id="auth-email" autocomplete="email" placeholder="you@example.com" required />
-        </div>
-        <div class="form-group">
-          <div class="label-row">
-            <label for="auth-password">Password</label>
-            <button type="button" id="forgot-password-link" class="link-btn">Forgot password?</button>
-          </div>
-          <input type="password" id="auth-password" autocomplete="current-password" placeholder="At least 8 characters for new accounts" required />
-        </div>
-        <button type="submit" id="auth-submit-btn" class="btn btn-primary full-width">Login</button>
-      </form>
-
-      <!-- Forgot password: Step 1 (request 6-digit email OTP) -->
-      <form id="forgot-form" class="hidden" novalidate>
-        <div class="form-group">
-          <label for="forgot-email">Account Email</label>
-          <input type="email" id="forgot-email" autocomplete="email" placeholder="you@example.com" required />
-        </div>
-        <button type="submit" id="forgot-submit-btn" class="btn btn-primary full-width">Send Reset Code</button>
-        <div class="auth-links-row">
-          <button type="button" id="have-code-link" class="link-btn">Already have a code?</button>
-          <button type="button" id="forgot-back-login-link" class="link-btn">Back to Login</button>
-        </div>
-      </form>
-
-      <!-- Forgot password: Step 2 (verify 6-digit OTP and set new password) -->
-      <form id="reset-form" class="hidden" novalidate>
-        <div class="form-group">
-          <label for="reset-email">Account Email</label>
-          <input type="email" id="reset-email" autocomplete="email" placeholder="you@example.com" required />
-        </div>
-        <div class="form-group">
-          <label for="reset-otp">6-Digit Code</label>
-          <input
-            type="text"
-            id="reset-otp"
-            inputmode="numeric"
-            autocomplete="one-time-code"
-            maxlength="6"
-            placeholder="000000"
-            required
-          />
-        </div>
-        <div class="form-group">
-          <label for="reset-new-password">New Password</label>
-          <input
-            type="password"
-            id="reset-new-password"
-            autocomplete="new-password"
-            minlength="8"
-            maxlength="128"
-            placeholder="At least 8 characters"
-            required
-          />
-        </div>
-        <button type="submit" id="reset-submit-btn" class="btn btn-primary full-width">Reset Password</button>
-        <div class="auth-links-row">
-          <button type="button" id="resend-code-link" class="link-btn">Request another code</button>
-          <button type="button" id="reset-back-login-link" class="link-btn">Back to Login</button>
-        </div>
-      </form>
-
-      <p id="auth-note" class="auth-note">New accounts receive the standard <strong>user</strong> role and see only their own tickets. Admins are created with <code>scripts/create_admin.py</code>.</p>
-    </section>
-
-    <!-- Main app workspace (shown when logged in) -->
-    <main id="app-workspace" class="hidden">
-      <!-- Dashboard stats section (admin only) -->
-      <section id="stats-section" class="card hidden" aria-labelledby="stats-heading">
-        <div class="section-header">
-          <h2 id="stats-heading">Dashboard Overview (All Tickets)</h2>
-          <span id="total-count" class="total-pill">Total: 0</span>
-        </div>
-        <div class="stats-grid">
-          <div class="stat-group">
-            <h3>By Status</h3>
-            <div id="stats-status" class="stat-list"></div>
-          </div>
-          <div class="stat-group">
-            <h3>By Category</h3>
-            <div id="stats-category" class="stat-list"></div>
-          </div>
-          <div class="stat-group">
-            <h3>By Priority</h3>
-            <div id="stats-priority" class="stat-list"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Create ticket form -->
-      <section class="card" aria-labelledby="create-heading">
-        <h2 id="create-heading">Submit a Support Ticket</h2>
-        <form id="create-ticket-form" novalidate>
+        <form id="auth-form" novalidate>
           <div class="form-group">
-            <label for="ticket-title">Title</label>
-            <input
-              type="text"
-              id="ticket-title"
-              name="title"
-              maxlength="200"
-              placeholder="e.g., Double charged for monthly subscription"
-              required
-            />
+            <label for="auth-email">Email</label>
+            <input type="email" id="auth-email" autocomplete="email" placeholder="you@example.com" required />
           </div>
           <div class="form-group">
             <div class="label-row">
-              <label for="ticket-description">Description</label>
-              <span id="char-counter" class="char-counter">0 / 2000</span>
+              <label for="auth-password">Password</label>
+              <button type="button" id="forgot-password-link" class="link-btn">Forgot password?</button>
             </div>
-            <textarea
-              id="ticket-description"
-              name="description"
-              rows="4"
-              maxlength="2000"
-              placeholder="Describe the issue in detail..."
-              required
-            ></textarea>
+            <input type="password" id="auth-password" autocomplete="current-password" placeholder="At least 8 characters for new accounts" required />
           </div>
-          <div class="form-actions">
-            <button type="submit" id="submit-btn" class="btn btn-primary">Submit Ticket</button>
-            <span class="hint">On submit, Groq AI triages the ticket (falls back to keyword rules if unavailable).</span>
+          <button type="submit" id="auth-submit-btn" class="btn btn-primary full-width">Login</button>
+        </form>
+
+        <!-- Forgot password: Step 1 -->
+        <form id="forgot-form" class="hidden" novalidate>
+          <div class="form-group">
+            <label for="forgot-email">Account Email</label>
+            <input type="email" id="forgot-email" autocomplete="email" placeholder="you@example.com" required />
+          </div>
+          <button type="submit" id="forgot-submit-btn" class="btn btn-primary full-width">Send Reset Code</button>
+          <div class="auth-links-row">
+            <button type="button" id="have-code-link" class="link-btn">Already have a code?</button>
+            <button type="button" id="forgot-back-login-link" class="link-btn">Back to Login</button>
           </div>
         </form>
-      </section>
 
-      <!-- Filter, search, ticket list & pagination -->
-      <section class="card" aria-labelledby="tickets-heading">
-        <div class="section-header">
-          <h2 id="tickets-heading">Tickets</h2>
-          <span id="results-count" class="muted">0 total</span>
-        </div>
-
-        <div class="filters-bar">
-          <input
-            type="search"
-            id="filter-search"
-            placeholder="Search title, summary, or description..."
-            aria-label="Search tickets"
-          />
-          <select id="filter-status" aria-label="Filter by status">
-            <option value="">All Statuses</option>
-            <option value="Open">Open</option>
-            <option value="In Progress">In Progress</option>
-            <option value="Resolved">Resolved</option>
-          </select>
-          <select id="filter-category" aria-label="Filter by category">
-            <option value="">All Categories</option>
-            <option value="Billing">Billing</option>
-            <option value="Technical">Technical</option>
-            <option value="Account">Account</option>
-            <option value="Delivery">Delivery</option>
-            <option value="Other">Other</option>
-          </select>
-          <select id="filter-priority" aria-label="Filter by priority">
-            <option value="">All Priorities</option>
-            <option value="High">High</option>
-            <option value="Medium">Medium</option>
-            <option value="Low">Low</option>
-          </select>
-          <button type="button" id="clear-filters-btn" class="btn btn-secondary">Clear</button>
-        </div>
-
-        <div id="ticket-list" class="ticket-list"></div>
-
-        <!-- Pagination bar -->
-        <div class="pagination-bar">
-          <div class="pagination-info">
-            <span id="page-info" class="muted">Page 1 of 1</span>
-            <select id="page-size-select" aria-label="Tickets per page">
-              <option value="5">5 / page</option>
-              <option value="10" selected>10 / page</option>
-              <option value="20">20 / page</option>
-              <option value="50">50 / page</option>
-            </select>
+        <!-- Forgot password: Step 2 -->
+        <form id="reset-form" class="hidden" novalidate>
+          <div class="form-group">
+            <label for="reset-email">Account Email</label>
+            <input type="email" id="reset-email" autocomplete="email" placeholder="you@example.com" required />
           </div>
-          <div class="pagination-buttons">
-            <button type="button" id="prev-page-btn" class="btn btn-secondary">Previous</button>
-            <button type="button" id="next-page-btn" class="btn btn-secondary">Next</button>
+          <div class="form-group">
+            <label for="reset-otp">6-Digit Code</label>
+            <input type="text" id="reset-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" required />
           </div>
-        </div>
+          <div class="form-group">
+            <label for="reset-new-password">New Password</label>
+            <input type="password" id="reset-new-password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="At least 8 characters" required />
+          </div>
+          <button type="submit" id="reset-submit-btn" class="btn btn-primary full-width">Reset Password</button>
+          <div class="auth-links-row">
+            <button type="button" id="resend-code-link" class="link-btn">Request another code</button>
+            <button type="button" id="reset-back-login-link" class="link-btn">Back to Login</button>
+          </div>
+        </form>
+
+        <p id="auth-note" class="auth-note">New accounts receive the standard <strong>user</strong> role and see only their own tickets. Admins are created with <code>scripts/create_admin.py</code>.</p>
       </section>
-    </main>
+    </div>
   </div>
+
+  <!-- MAIN SAAS APP SHELL (shown when logged in) -->
+  <div id="app-workspace" class="app-shell hidden">
+    <!-- Mobile sidebar backdrop -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+    <!-- Sidebar navigation -->
+    <aside id="sidebar" class="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-brand">
+        <div class="brand-lockup">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3a2 2 0 1 0 0 4v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a2 2 0 1 0 0-4V7z"/>
+              <path d="M9 12l2 2 4-4"/>
+            </svg>
+          </div>
+          <div>
+            <span class="brand-name">TriageAI</span>
+            <span class="brand-sub">Support Ops</span>
+          </div>
+        </div>
+        <button type="button" id="sidebar-close-btn" class="icon-btn mobile-only" aria-label="Close navigation">&times;</button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button type="button" class="nav-item active" data-view="dashboard">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          <span>Dashboard</span>
+        </button>
+        <button type="button" class="nav-item" data-view="tickets">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
+          <span>Tickets</span>
+        </button>
+        <button type="button" class="nav-item" data-view="create">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+          <span>New Ticket</span>
+        </button>
+        <button type="button" id="nav-analytics" class="nav-item hidden" data-view="analytics">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16v-3"/></svg>
+          <span>Analytics</span>
+        </button>
+        <a class="nav-item" href="/docs" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M16 13H8M16 17H8"/></svg>
+          <span>API Docs</span>
+        </a>
+      </nav>
+
+      <div id="user-bar" class="sidebar-footer hidden">
+        <div class="user-profile">
+          <div id="user-avatar" class="user-avatar" aria-hidden="true">U</div>
+          <div class="user-meta">
+            <span id="current-user-email" class="user-email"></span>
+            <span id="current-user-role" class="badge"></span>
+          </div>
+        </div>
+        <button type="button" id="logout-btn" class="btn btn-secondary btn-sm full-width">Logout</button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="sidebar-open-btn" class="icon-btn mobile-only" aria-label="Open navigation">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div>
+            <h1 id="view-title" class="page-title">Dashboard</h1>
+            <p id="view-subtitle" class="page-subtitle">Real-time overview of support ticket triage and sentiment.</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <button type="button" id="theme-toggle-btn" class="btn btn-ghost btn-sm" aria-label="Toggle dark or light mode">
+            Dark Mode
+          </button>
+          <button type="button" id="topbar-new-ticket-btn" class="btn btn-primary btn-sm">+ New Ticket</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- VIEW 1: DASHBOARD -->
+        <section id="view-dashboard" class="view-panel">
+          <!-- 4 Responsive Statistic Cards (real backend API values) -->
+          <div class="stat-cards-grid">
+            <article class="metric-card">
+              <div class="metric-top">
+                <span class="metric-label">Total Tickets</span>
+                <span class="metric-icon icon-blue" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>
+                </span>
+              </div>
+              <div id="card-total-tickets" class="metric-value">0</div>
+              <span id="card-total-sub" class="metric-hint">All authorized tickets</span>
+            </article>
+
+            <article class="metric-card">
+              <div class="metric-top">
+                <span class="metric-label">Open Tickets</span>
+                <span class="metric-icon icon-amber" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                </span>
+              </div>
+              <div id="card-open-tickets" class="metric-value">0</div>
+              <span class="metric-hint">Awaiting triage or action</span>
+            </article>
+
+            <article class="metric-card">
+              <div class="metric-top">
+                <span class="metric-label">Resolved Tickets</span>
+                <span class="metric-icon icon-green" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                </span>
+              </div>
+              <div id="card-resolved-tickets" class="metric-value">0</div>
+              <span class="metric-hint">Completed support cases</span>
+            </article>
+
+            <article class="metric-card metric-card-critical">
+              <div class="metric-top">
+                <span class="metric-label">Critical Tickets</span>
+                <span class="metric-icon icon-red" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                </span>
+              </div>
+              <div id="card-critical-tickets" class="metric-value">0</div>
+              <span class="metric-hint">Urgent security &amp; outage risk</span>
+            </article>
+          </div>
+
+          <!-- Admin compact analytics preview on dashboard -->
+          <div id="dashboard-admin-strip" class="dashboard-charts-row hidden">
+            <div class="card">
+              <div class="card-header">
+                <h2>Monthly Ticket Volume</h2>
+                <button type="button" class="link-btn" id="open-analytics-link">Full Analytics &rarr;</button>
+              </div>
+              <div class="chart-box chart-box-sm">
+                <canvas id="canvas-dash-trends" aria-label="Monthly ticket trend chart"></canvas>
+                <div id="fallback-dash-trends" class="bar-chart hidden"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <h2>Sentiment Snapshot</h2>
+                <span id="dash-avg-res" class="pill-soft">Avg Resolution: —</span>
+              </div>
+              <div class="chart-box chart-box-sm">
+                <canvas id="canvas-dash-sentiment" aria-label="Sentiment distribution chart"></canvas>
+                <div id="fallback-dash-sentiment" class="bar-chart hidden"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Recent tickets table preview -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Recent Tickets</h2>
+                <p class="card-sub">Latest submissions with AI sentiment and priority recommendations.</p>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="view-all-tickets-btn">View All Tickets</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Title</th>
+                    <th>Category</th>
+                    <th>Priority</th>
+                    <th>Sentiment</th>
+                    <th>Status</th>
+                    <th>Created</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="recent-tickets-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: TICKETS MANAGEMENT -->
+        <section id="view-tickets" class="view-panel hidden">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>All Tickets</h2>
+                <p class="card-sub">Search, filter by status/category/priority/sentiment, and inspect full ticket details.</p>
+              </div>
+              <span id="results-count" class="total-pill">0 total</span>
+            </div>
+
+            <div class="filters-bar">
+              <input
+                type="search"
+                id="filter-search"
+                placeholder="Search title, summary, or description..."
+                aria-label="Search tickets"
+              />
+              <select id="filter-status" aria-label="Filter by status">
+                <option value="">All Statuses</option>
+                <option value="Open">Open</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Resolved">Resolved</option>
+              </select>
+              <select id="filter-category" aria-label="Filter by category">
+                <option value="">All Categories</option>
+                <option value="Billing">Billing</option>
+                <option value="Technical">Technical</option>
+                <option value="Account">Account</option>
+                <option value="Delivery">Delivery</option>
+                <option value="Other">Other</option>
+              </select>
+              <select id="filter-priority" aria-label="Filter by priority">
+                <option value="">All Priorities</option>
+                <option value="Critical">Critical</option>
+                <option value="High">High</option>
+                <option value="Medium">Medium</option>
+                <option value="Low">Low</option>
+              </select>
+              <select id="filter-sentiment" aria-label="Filter by sentiment">
+                <option value="">All Sentiments</option>
+                <option value="Positive">Positive</option>
+                <option value="Neutral">Neutral</option>
+                <option value="Negative">Negative</option>
+              </select>
+              <button type="button" id="clear-filters-btn" class="btn btn-secondary btn-sm">Clear</button>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Title</th>
+                    <th>Category</th>
+                    <th>Priority</th>
+                    <th>Sentiment</th>
+                    <th>Status</th>
+                    <th>Created</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="tickets-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="pagination-bar">
+              <div class="pagination-info">
+                <span id="page-info" class="muted">Page 1 of 1</span>
+                <select id="page-size-select" aria-label="Tickets per page">
+                  <option value="5">5 / page</option>
+                  <option value="10" selected>10 / page</option>
+                  <option value="20">20 / page</option>
+                  <option value="50">50 / page</option>
+                </select>
+              </div>
+              <div class="pagination-buttons">
+                <button type="button" id="prev-page-btn" class="btn btn-secondary btn-sm">Previous</button>
+                <button type="button" id="next-page-btn" class="btn btn-secondary btn-sm">Next</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: NEW TICKET -->
+        <section id="view-create" class="view-panel hidden">
+          <div class="card create-card">
+            <div class="card-header">
+              <div>
+                <h2>Submit a Support Ticket</h2>
+                <p class="card-sub">Groq AI automatically summarizes your issue, detects sentiment &amp; emotion, and recommends priority (with rule-based fallback).</p>
+              </div>
+            </div>
+            <form id="create-ticket-form" novalidate>
+              <div class="form-group">
+                <label for="ticket-title">Ticket Title</label>
+                <input
+                  type="text"
+                  id="ticket-title"
+                  name="title"
+                  maxlength="200"
+                  placeholder="e.g., Account hacked or double charged for subscription"
+                  required
+                />
+              </div>
+              <div class="form-group">
+                <div class="label-row">
+                  <label for="ticket-description">Description</label>
+                  <span id="char-counter" class="char-counter">0 / 2000</span>
+                </div>
+                <textarea
+                  id="ticket-description"
+                  name="description"
+                  rows="6"
+                  maxlength="2000"
+                  placeholder="Describe the issue clearly, including any error messages, urgency, or impact..."
+                  required
+                ></textarea>
+              </div>
+              <div class="form-actions">
+                <button type="submit" id="submit-btn" class="btn btn-primary">Submit Ticket</button>
+                <span class="hint">Priority considers security risk, urgency, and impact—not sentiment alone.</span>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- VIEW 4: ANALYTICS (Admin only) -->
+        <section id="view-analytics" class="view-panel hidden">
+          <div id="stats-section">
+            <!-- Sentiment & Resolution KPI Row -->
+            <div class="kpi-grid">
+              <div class="kpi-card kpi-positive">
+                <span class="kpi-label">Positive Tickets</span>
+                <span id="kpi-positive" class="kpi-value">0</span>
+              </div>
+              <div class="kpi-card kpi-neutral">
+                <span class="kpi-label">Neutral Tickets</span>
+                <span id="kpi-neutral" class="kpi-value">0</span>
+              </div>
+              <div class="kpi-card kpi-negative">
+                <span class="kpi-label">Negative Tickets</span>
+                <span id="kpi-negative" class="kpi-value">0</span>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">Negative %</span>
+                <span id="kpi-negative-pct" class="kpi-value">0%</span>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">Top Emotion</span>
+                <span id="kpi-top-emotion" class="kpi-value kpi-text">—</span>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">Avg Resolution</span>
+                <span id="kpi-avg-resolution" class="kpi-value kpi-text">—</span>
+              </div>
+            </div>
+
+            <!-- Interactive Chart.js Grid -->
+            <div class="analytics-grid">
+              <div class="card">
+                <div class="card-header">
+                  <h2>Monthly Creation Trends</h2>
+                  <span class="muted">Tickets created per month</span>
+                </div>
+                <div class="chart-box">
+                  <canvas id="canvas-monthly-trends" aria-label="Monthly ticket creation trends"></canvas>
+                  <div id="fallback-monthly-trends" class="bar-chart hidden"></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <h2>Tickets by Category</h2>
+                  <span class="muted">Distribution across teams</span>
+                </div>
+                <div class="chart-box">
+                  <canvas id="canvas-category" aria-label="Ticket distribution by category"></canvas>
+                  <div id="fallback-category" class="bar-chart hidden"></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <h2>Sentiment Breakdown</h2>
+                  <span class="muted">Positive, Neutral &amp; Negative</span>
+                </div>
+                <div class="chart-box">
+                  <canvas id="canvas-sentiment" aria-label="Sentiment distribution chart"></canvas>
+                  <div id="chart-sentiment" class="bar-chart hidden"></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <h2>Priority Distribution</h2>
+                  <span class="muted">Low, Medium, High &amp; Critical</span>
+                </div>
+                <div class="chart-box">
+                  <canvas id="canvas-priority" aria-label="Ticket priority distribution"></canvas>
+                  <div id="fallback-priority" class="bar-chart hidden"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Customer Emotions Bar Breakdown -->
+            <div class="card">
+              <div class="card-header">
+                <h2>Customer Emotions Breakdown</h2>
+                <span class="muted">Detected across all tickets</span>
+              </div>
+              <div id="chart-emotions" class="bar-chart"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- TICKET DETAILS SLIDE-OVER DRAWER -->
+  <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+  <aside id="ticket-drawer" class="drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div class="drawer-header">
+      <div>
+        <span id="drawer-ticket-id" class="muted">Ticket</span>
+        <h2 id="drawer-title">Ticket Details</h2>
+      </div>
+      <button type="button" id="drawer-close-btn" class="icon-btn" aria-label="Close ticket details">&times;</button>
+    </div>
+    <div id="drawer-body" class="drawer-body"></div>
+  </aside>
 
   <script src="/static/app.js"></script>
 </body>

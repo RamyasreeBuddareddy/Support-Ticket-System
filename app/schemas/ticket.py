@@ -29,6 +29,22 @@ class TicketPriority(str, Enum):
     LOW = "Low"
     MEDIUM = "Medium"
     HIGH = "High"
+    CRITICAL = "Critical"
+
+
+class TicketSentiment(str, Enum):
+    POSITIVE = "Positive"
+    NEUTRAL = "Neutral"
+    NEGATIVE = "Negative"
+
+
+class CustomerEmotion(str, Enum):
+    HAPPY = "Happy"
+    SATISFIED = "Satisfied"
+    NEUTRAL = "Neutral"
+    FRUSTRATED = "Frustrated"
+    ANGRY = "Angry"
+    WORRIED = "Worried"
 
 
 class TicketStatus(str, Enum):
@@ -105,6 +121,10 @@ class TicketResponse(BaseModel):
     summary: str
     category: TicketCategory
     priority: TicketPriority
+    recommended_priority: TicketPriority
+    sentiment: TicketSentiment
+    customer_emotion: CustomerEmotion
+    sentiment_score: Optional[float] = Field(default=None, ge=-1.0, le=1.0)
     status: TicketStatus
     triage_source: TriageSource
     created_at: datetime
@@ -127,12 +147,41 @@ class PaginatedTicketsResponse(BaseModel):
     total_pages: int
 
 
+class AITriagePayload(BaseModel):
+    """Strict Pydantic validation model for the JSON returned by Groq AI."""
+
+    summary: str
+    category: TicketCategory
+    priority: TicketPriority
+    sentiment: TicketSentiment = TicketSentiment.NEUTRAL
+    customer_emotion: CustomerEmotion = CustomerEmotion.NEUTRAL
+    sentiment_score: Optional[float] = Field(default=None, ge=-1.0, le=1.0)
+
+    @field_validator("summary")
+    @classmethod
+    def normalize_summary(cls, value: str) -> str:
+        lines = [line.strip() for line in value.replace("\r\n", "\n").split("\n") if line.strip()]
+        if not lines:
+            raise ValueError("Summary must not be empty.")
+        return "\n".join(lines[:2])
+
+    @field_validator("sentiment_score")
+    @classmethod
+    def round_score(cls, value: Optional[float]) -> Optional[float]:
+        if value is None:
+            return None
+        return round(float(value), 2)
+
+
 class TriageResult(BaseModel):
     """Internal result returned by the AI or rule-based triage service."""
 
     summary: str
     category: TicketCategory
     priority: TicketPriority
+    sentiment: TicketSentiment = TicketSentiment.NEUTRAL
+    customer_emotion: CustomerEmotion = CustomerEmotion.NEUTRAL
+    sentiment_score: Optional[float] = Field(default=None, ge=-1.0, le=1.0)
     triage_source: TriageSource
 
     @field_validator("summary")
@@ -145,10 +194,32 @@ class TriageResult(BaseModel):
         return cleaned
 
 
+class MonthlyTrendPoint(BaseModel):
+    """Single month bucket for ticket creation trend charts."""
+
+    month: str  # Format: "YYYY-MM"
+    count: int
+
+
+class TicketSummaryResponse(BaseModel):
+    """Lightweight top-card KPI counts scoped to the current user (or all for admin)."""
+
+    total: int
+    open_count: int
+    resolved_count: int
+    critical_count: int
+
+
 class StatsResponse(BaseModel):
-    """Response shape returned by GET /stats for the dashboard."""
+    """Response shape returned by GET /stats for the admin dashboard."""
 
     total: int
     by_status: dict[str, int]
     by_category: dict[str, int]
     by_priority: dict[str, int]
+    by_sentiment: dict[str, int]
+    by_emotion: dict[str, int]
+    negative_percentage: float
+    most_common_emotion: Optional[str] = None
+    monthly_trends: list[MonthlyTrendPoint] = Field(default_factory=list)
+    avg_resolution_hours: Optional[float] = None

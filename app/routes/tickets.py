@@ -1,5 +1,6 @@
-"""REST API routes for managing support tickets, history, pagination, and stats."""
+"""REST API routes for managing support tickets, history, pagination, sentiment, and stats."""
 
+from collections import defaultdict
 import math
 from datetime import datetime, timezone
 from typing import Optional
@@ -15,6 +16,8 @@ from app.models.user import User
 from app.schemas.auth import UserRole
 from app.schemas.ticket import (
     ALLOWED_STATUS_TRANSITIONS,
+    CustomerEmotion,
+    MonthlyTrendPoint,
     PaginatedTicketsResponse,
     StatsResponse,
     TicketCategory,
@@ -22,10 +25,13 @@ from app.schemas.ticket import (
     TicketHistoryResponse,
     TicketPriority,
     TicketResponse,
+    TicketSentiment,
     TicketStatus,
+    TicketSummaryResponse,
     TicketUpdate,
 )
 from app.services.auth import get_current_user, require_admin
+from app.services.password_reset import ensure_utc
 from app.services.triage import triage_ticket
 
 router = APIRouter(tags=["Tickets"])
@@ -87,7 +93,7 @@ def create_ticket(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Ticket:
-    """Create a new ticket owned by the logged-in user and triage it."""
+    """Create a new ticket owned by the logged-in user, triage it, and analyze sentiment."""
     triage = triage_ticket(payload.title, payload.description)
     now = datetime.now(timezone.utc)
 
@@ -98,6 +104,10 @@ def create_ticket(
         summary=triage.summary,
         category=triage.category.value,
         priority=triage.priority.value,
+        recommended_priority=triage.priority.value,
+        sentiment=triage.sentiment.value,
+        customer_emotion=triage.customer_emotion.value,
+        sentiment_score=triage.sentiment_score,
         status=TicketStatus.OPEN.value,
         triage_source=triage.triage_source.value,
         created_at=now,
@@ -125,13 +135,14 @@ def list_tickets(
     status_filter: Optional[TicketStatus] = Query(default=None, alias="status"),
     priority: Optional[TicketPriority] = Query(default=None),
     category: Optional[TicketCategory] = Query(default=None),
+    sentiment: Optional[TicketSentiment] = Query(default=None),
     search: Optional[str] = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1, le=50),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> PaginatedTicketsResponse:
-    """List paginated tickets with filters and search.
+    """List paginated tickets with filters (including sentiment) and search.
 
     - Standard users only see their own tickets.
     - Admins see all tickets (including older tickets with `user_id = NULL`).
@@ -147,6 +158,8 @@ def list_tickets(
         query = query.filter(Ticket.priority == priority.value)
     if category is not None:
         query = query.filter(Ticket.category == category.value)
+    if sentiment is not None:
+        query = query.filter(Ticket.sentiment == sentiment.value)
 
     if search is not None and search.strip():
         # SQLAlchemy binds `pattern` as a parameter, preventing SQL injection.
@@ -179,6 +192,29 @@ def list_tickets(
         page=page,
         page_size=page_size,
         total_pages=total_pages,
+    )
+
+
+@router.get("/tickets/summary", response_model=TicketSummaryResponse)
+def get_ticket_summary(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> TicketSummaryResponse:
+    """Return top-card KPI counts scoped to the caller (own tickets for users, all for admins)."""
+    query = db.query(Ticket)
+    if current_user.role != UserRole.ADMIN.value:
+        query = query.filter(Ticket.user_id == current_user.id)
+
+    total = query.count()
+    open_count = query.filter(Ticket.status == TicketStatus.OPEN.value).count()
+    resolved_count = query.filter(Ticket.status == TicketStatus.RESOLVED.value).count()
+    critical_count = query.filter(Ticket.priority == TicketPriority.CRITICAL.value).count()
+
+    return TicketSummaryResponse(
+        total=total,
+        open_count=open_count,
+        resolved_count=resolved_count,
+        critical_count=critical_count,
     )
 
 
@@ -216,7 +252,7 @@ def update_ticket(
     """Admin-only: update a ticket's status, category, or priority and record history.
 
     - Status must follow: Open -> In Progress -> Resolved.
-    - Original `triage_source` is intentionally preserved on manual corrections.
+    - Original `triage_source` and `recommended_priority` are preserved on manual edits.
     """
     ticket = _get_ticket_or_404(ticket_id, db)
     updates = payload.model_dump(exclude_unset=True)
@@ -301,12 +337,14 @@ def get_stats(
     _admin_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> StatsResponse:
-    """Admin-only: return ticket counts grouped by status, category, and priority."""
+    """Admin-only: return ticket and sentiment analytics grouped via SQL GROUP BY."""
     total = db.query(func.count(Ticket.id)).scalar() or 0
 
     by_status = {item.value: 0 for item in TicketStatus}
     by_category = {item.value: 0 for item in TicketCategory}
     by_priority = {item.value: 0 for item in TicketPriority}
+    by_sentiment = {item.value: 0 for item in TicketSentiment}
+    by_emotion = {item.value: 0 for item in CustomerEmotion}
 
     for value, count in db.query(Ticket.status, func.count(Ticket.id)).group_by(Ticket.status).all():
         by_status[value] = count
@@ -317,9 +355,69 @@ def get_stats(
     for value, count in db.query(Ticket.priority, func.count(Ticket.id)).group_by(Ticket.priority).all():
         by_priority[value] = count
 
+    for value, count in (
+        db.query(Ticket.sentiment, func.count(Ticket.id)).group_by(Ticket.sentiment).all()
+    ):
+        if value in by_sentiment:
+            by_sentiment[value] = count
+
+    for value, count in (
+        db.query(Ticket.customer_emotion, func.count(Ticket.id))
+        .group_by(Ticket.customer_emotion)
+        .all()
+    ):
+        if value in by_emotion:
+            by_emotion[value] = count
+
+    negative_count = by_sentiment[TicketSentiment.NEGATIVE.value]
+    negative_percentage = round((negative_count / total) * 100, 1) if total > 0 else 0.0
+
+    most_common_emotion: Optional[str] = None
+    if total > 0:
+        most_common_emotion = max(by_emotion.items(), key=lambda pair: pair[1])[0]
+
+    # Monthly creation trends (grouped by YYYY-MM in chronological order).
+    month_counts: dict[str, int] = defaultdict(int)
+    for (created_at,) in db.query(Ticket.created_at).all():
+        dt = ensure_utc(created_at)
+        month_counts[dt.strftime("%Y-%m")] += 1
+    monthly_trends = [
+        MonthlyTrendPoint(month=month, count=count)
+        for month, count in sorted(month_counts.items())
+    ]
+
+    # Average resolution time in hours (using the Resolved status history timestamp when available).
+    resolved_tickets = (
+        db.query(Ticket)
+        .options(selectinload(Ticket.history))
+        .filter(Ticket.status == TicketStatus.RESOLVED.value)
+        .all()
+    )
+    resolution_hours: list[float] = []
+    for ticket in resolved_tickets:
+        created_dt = ensure_utc(ticket.created_at)
+        resolved_dt = ensure_utc(ticket.updated_at)
+        for entry in reversed(ticket.history):
+            if entry.field_name == "status" and entry.new_value == TicketStatus.RESOLVED.value:
+                resolved_dt = ensure_utc(entry.changed_at)
+                break
+        diff_hours = (resolved_dt - created_dt).total_seconds() / 3600.0
+        if diff_hours >= 0:
+            resolution_hours.append(diff_hours)
+
+    avg_resolution_hours: Optional[float] = (
+        round(sum(resolution_hours) / len(resolution_hours), 2) if resolution_hours else None
+    )
+
     return StatsResponse(
         total=total,
         by_status=by_status,
         by_category=by_category,
         by_priority=by_priority,
+        by_sentiment=by_sentiment,
+        by_emotion=by_emotion,
+        negative_percentage=negative_percentage,
+        most_common_emotion=most_common_emotion,
+        monthly_trends=monthly_trends,
+        avg_resolution_hours=avg_resolution_hours,
     )

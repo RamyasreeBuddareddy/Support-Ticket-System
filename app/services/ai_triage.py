@@ -1,4 +1,4 @@
-"""Groq API triage service with strict JSON output validation and timeout."""
+"""Groq API triage & sentiment analysis service with Pydantic validation and timeout."""
 
 import json
 from typing import Optional
@@ -7,40 +7,39 @@ from groq import Groq
 
 from app import config
 from app.schemas.ticket import (
-    TicketCategory,
-    TicketPriority,
+    AITriagePayload,
     TriageResult,
     TriageSource,
 )
 
-SYSTEM_PROMPT = """You are a customer support ticket triage assistant.
+SYSTEM_PROMPT = """You are a customer support ticket triage and sentiment analysis assistant.
 Read the ticket title and description, then respond with ONLY a valid JSON object
 matching this exact schema:
 {
   "summary": "Line 1: short summary of the problem.\\nLine 2: key impact or detail.",
   "category": "Billing | Technical | Account | Delivery | Other",
-  "priority": "Low | Medium | High"
+  "priority": "Low | Medium | High | Critical",
+  "sentiment": "Positive | Neutral | Negative",
+  "customer_emotion": "Happy | Satisfied | Neutral | Frustrated | Angry | Worried",
+  "sentiment_score": 0.0
 }
 
 Rules:
 - `summary` must be concise, exactly 2 lines separated by a newline character (\\n).
 - `category` must be one of: Billing, Technical, Account, Delivery, Other.
-- `priority` must be one of: Low, Medium, High.
+- `priority` must be one of: Low, Medium, High, Critical.
+- `sentiment` must be one of: Positive, Neutral, Negative.
+- `customer_emotion` must be one of: Happy, Satisfied, Neutral, Frustrated, Angry, Worried.
+- `sentiment_score` must be a number from -1.0 (very negative) to 1.0 (very positive), or null if uncertain.
+- IMPORTANT: Sentiment alone must NOT determine priority. Consider the actual issue,
+  security risks, urgency, and impact:
+  * A calm/neutral report of account hacking, unauthorized access, fraud, data breach,
+    or complete production outage MUST be rated "Critical" even if sentiment is "Neutral".
+  * Urgent billing/login blockers or crashes affecting usage are "High".
+  * Standard bugs or delivery delays are "Medium".
+  * Polite feature requests, questions, or minor cosmetic typos are "Low" (even if the user sounds annoyed).
 - Do not include markdown fences or any text outside the JSON object.
 """
-
-
-def _normalize_summary(raw_summary: object) -> str:
-    """Validate and keep at most 2 clean non-empty lines for the summary."""
-    if not isinstance(raw_summary, str):
-        raise ValueError("AI response field 'summary' must be a string.")
-
-    lines = [line.strip() for line in raw_summary.replace("\r\n", "\n").split("\n") if line.strip()]
-    if not lines:
-        raise ValueError("AI response field 'summary' must not be empty.")
-
-    # Keep at most 2 lines so the UI consistently displays a 2-line summary.
-    return "\n".join(lines[:2])
 
 
 def triage_with_groq(
@@ -51,10 +50,10 @@ def triage_with_groq(
     model: Optional[str] = None,
     timeout: Optional[float] = None,
 ) -> TriageResult:
-    """Call Groq to triage a ticket and validate the returned JSON strictly.
+    """Call Groq to triage a ticket, analyze sentiment, and validate JSON with Pydantic.
 
-    Raises ValueError on missing API key or invalid output, and lets network /
-    timeout / API errors bubble up so the caller can trigger the fallback.
+    Raises ValueError/ValidationError on missing key or invalid output, and lets
+    network / timeout / API errors bubble up so the caller triggers the fallback.
     """
     resolved_key = (config.GROQ_API_KEY if api_key is None else api_key).strip()
     resolved_model = (config.GROQ_MODEL if model is None else model).strip()
@@ -93,14 +92,15 @@ def triage_with_groq(
     if not isinstance(data, dict):
         raise ValueError("Groq JSON response must be an object.")
 
-    summary = _normalize_summary(data.get("summary"))
-    # Enum conversion strictly rejects unexpected category or priority strings.
-    category = TicketCategory(data.get("category"))
-    priority = TicketPriority(data.get("priority"))
+    # Strictly validate all fields, enums, and sentiment_score bounds using Pydantic.
+    parsed = AITriagePayload.model_validate(data)
 
     return TriageResult(
-        summary=summary,
-        category=category,
-        priority=priority,
+        summary=parsed.summary,
+        category=parsed.category,
+        priority=parsed.priority,
+        sentiment=parsed.sentiment,
+        customer_emotion=parsed.customer_emotion,
+        sentiment_score=parsed.sentiment_score,
         triage_source=TriageSource.AI,
     )

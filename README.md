@@ -15,8 +15,10 @@ Users register/log in and submit support complaints. On creation, the backend us
 - **Ticket History:** `ticket_history` table records ticket creation, status changes, and label corrections (`old_value`, `new_value`, actor email, UTC timestamp), displayed on each ticket card.
 - **Pagination:** `GET /tickets` accepts `page` and `page_size` (default `10`, max `50`) and returns `items`, `total`, `page`, `page_size`, and `total_pages`. Works seamlessly with search and filters.
 - **Dark / Light Mode:** Header toggle button; follows system preference (`prefers-color-scheme`) on first visit, remembers choice in `localStorage`, and keeps badges/forms readable in both themes.
-- **AI Triage + Fallback:** Groq API with timeout (`max_retries=0`) and strict JSON validation, falling back to word-boundary keyword rules.
-- **Strict Workflow & Validation:** `Open -> In Progress -> Resolved` (`400` otherwise), preserves original `triage_source` on manual edits, rejects blank/oversized inputs (`200` / `2000` chars).
+- **AI Triage + Sentiment Analysis + Fallback:** Groq API with timeout (`max_retries=0`) and Pydantic validation (`AITriagePayload`) generates a 2-line summary, category, sentiment (`Positive`, `Neutral`, `Negative`), customer emotion (`Happy`, `Satisfied`, `Neutral`, `Frustrated`, `Angry`, `Worried`), optional `sentiment_score` (`-1.0` to `1.0`), and intelligent priority recommendation (`Low`, `Medium`, `High`, `Critical` — driven by issue impact/security risk, not sentiment tone alone). Falls back to word-boundary keyword rules if Groq is unavailable.
+- **Sentiment Analytics & Filters:** Admin dashboard shows Positive/Neutral/Negative totals, Negative %, Most Common Emotion, and responsive light/dark bar charts. `GET /tickets` supports `sentiment` filtering.
+- **Forgot Password (Email OTP):** Two-step password reset using `smtplib` over TLS with hashed 6-digit OTPs, 10-minute expiry, single-use, 5-attempt lockout, rate limiting, and JWT invalidation after reset.
+- **Strict Workflow & Validation:** `Open -> In Progress -> Resolved` (`400` otherwise), preserves original `triage_source` and `recommended_priority` on manual edits, rejects blank/oversized inputs (`200` / `2000` chars).
 - **UTC Timestamps:** API always attaches UTC markers (`Z` / `+00:00`) so the browser converts SQLite timestamps to local time accurately.
 - **XSS Protection:** Frontend builds dynamic elements via `document.createElement` and `textContent` (no `innerHTML`).
 
@@ -125,13 +127,15 @@ On startup, `migrate_database()` runs safely without deleting existing rows:
 
 | Method | Endpoint | Auth | Description |
 |---|---|---|---|
-| `POST` | `/tickets` | Logged in | Create ticket owned by caller, run AI/fallback, record initial history |
-| `GET` | `/tickets` | Logged in | Paginated list (`page`, `page_size` max `50`, `status`, `priority`, `category`, `search`). Users see own tickets; admins see all. |
-| `GET` | `/tickets/{id}` | Owner / Admin | Get a single ticket with its `history` |
+| `POST` | `/auth/forgot-password` | Public | Send hashed 6-digit OTP over SMTP TLS (generic response, rate-limited) |
+| `POST` | `/auth/reset-password` | Public | Verify 6-digit OTP, reset password, and invalidate old JWTs |
+| `POST` | `/tickets` | Logged in | Create ticket owned by caller, run AI/fallback triage + sentiment analysis, record history |
+| `GET` | `/tickets` | Logged in | Paginated list (`page`, `page_size` max `50`, `status`, `priority`, `category`, `sentiment`, `search`). Users see own tickets; admins see all. |
+| `GET` | `/tickets/{id}` | Owner / Admin | Get a single ticket with sentiment fields and `history` |
 | `GET` | `/tickets/{id}/history` | Owner / Admin | Get chronological history list |
-| `PATCH` | `/tickets/{id}` | Admin only | Update `status`, `category`, or `priority`; records changed fields in history |
+| `PATCH` | `/tickets/{id}` | Admin only | Update `status`, `category`, or `priority` (preserves `triage_source` & `recommended_priority`) |
 | `DELETE` | `/tickets/{id}` | Admin only | Delete ticket and cascade-delete its history |
-| `GET` | `/stats` | Admin only | Global dashboard counts by status, category, and priority |
+| `GET` | `/stats` | Admin only | Global counts by status, category, priority, sentiment, emotion, negative %, and most common emotion |
 
 ---
 

@@ -1,5 +1,5 @@
 /*
- * Support Ticket Triage System - Frontend JavaScript
+ * Support Ticket Triage System - Enterprise SaaS Frontend
  *
  * Security note: All dynamic/user-supplied text is rendered using DOM APIs
  * (document.createElement + textContent) instead of innerHTML so that HTML
@@ -7,7 +7,7 @@
  */
 
 const CATEGORIES = ["Billing", "Technical", "Account", "Delivery", "Other"];
-const PRIORITIES = ["High", "Medium", "Low"];
+const PRIORITIES = ["Critical", "High", "Medium", "Low"];
 const NEXT_STATUS = {
   Open: "In Progress",
   "In Progress": "Resolved",
@@ -15,20 +15,37 @@ const NEXT_STATUS = {
 const TOKEN_STORAGE_KEY = "auth_token";
 const THEME_STORAGE_KEY = "theme";
 
-// DOM references
-const themeToggleBtn = document.getElementById("theme-toggle-btn");
+const VIEW_META = {
+  dashboard: {
+    title: "Dashboard",
+    subtitle: "Real-time overview of support ticket triage and sentiment.",
+  },
+  tickets: {
+    title: "Tickets",
+    subtitle: "Search, filter, paginate, and inspect full ticket details.",
+  },
+  create: {
+    title: "New Ticket",
+    subtitle: "Submit a complaint for instant AI summarization, sentiment, and priority triage.",
+  },
+  analytics: {
+    title: "Analytics",
+    subtitle: "Interactive trends, category volume, priority breakdown, and sentiment insights.",
+  },
+};
+
+// --- DOM References ---
 const feedbackBanner = document.getElementById("feedback-banner");
+const themeToggleBtn = document.getElementById("theme-toggle-btn");
+const authThemeToggleBtn = document.getElementById("auth-theme-toggle-btn");
 
-const userBar = document.getElementById("user-bar");
-const currentUserEmailEl = document.getElementById("current-user-email");
-const currentUserRoleEl = document.getElementById("current-user-role");
-const logoutBtn = document.getElementById("logout-btn");
-
+// Auth
 const authSection = document.getElementById("auth-section");
 const authTabs = document.querySelector(".auth-tabs");
 const tabLogin = document.getElementById("tab-login");
 const tabRegister = document.getElementById("tab-register");
 const authHeading = document.getElementById("auth-heading");
+const authSubheading = document.getElementById("auth-subheading");
 const authForm = document.getElementById("auth-form");
 const authEmailInput = document.getElementById("auth-email");
 const authPasswordInput = document.getElementById("auth-password");
@@ -50,71 +67,125 @@ const resetSubmitBtn = document.getElementById("reset-submit-btn");
 const resendCodeLink = document.getElementById("resend-code-link");
 const resetBackLoginLink = document.getElementById("reset-back-login-link");
 
+// Shell & navigation
 const appWorkspace = document.getElementById("app-workspace");
-const statsSection = document.getElementById("stats-section");
-const totalCountEl = document.getElementById("total-count");
-const statsStatusEl = document.getElementById("stats-status");
-const statsCategoryEl = document.getElementById("stats-category");
-const statsPriorityEl = document.getElementById("stats-priority");
+const sidebar = document.getElementById("sidebar");
+const sidebarBackdrop = document.getElementById("sidebar-backdrop");
+const sidebarOpenBtn = document.getElementById("sidebar-open-btn");
+const sidebarCloseBtn = document.getElementById("sidebar-close-btn");
+const navItems = Array.from(document.querySelectorAll(".nav-item[data-view]"));
+const navAnalytics = document.getElementById("nav-analytics");
+const viewTitleEl = document.getElementById("view-title");
+const viewSubtitleEl = document.getElementById("view-subtitle");
+const topbarNewTicketBtn = document.getElementById("topbar-new-ticket-btn");
+const openAnalyticsLink = document.getElementById("open-analytics-link");
+const viewAllTicketsBtn = document.getElementById("view-all-tickets-btn");
 
+const userBar = document.getElementById("user-bar");
+const userAvatarEl = document.getElementById("user-avatar");
+const currentUserEmailEl = document.getElementById("current-user-email");
+const currentUserRoleEl = document.getElementById("current-user-role");
+const logoutBtn = document.getElementById("logout-btn");
+
+// Dashboard top 4 stat cards
+const cardTotalTicketsEl = document.getElementById("card-total-tickets");
+const cardTotalSubEl = document.getElementById("card-total-sub");
+const cardOpenTicketsEl = document.getElementById("card-open-tickets");
+const cardResolvedTicketsEl = document.getElementById("card-resolved-tickets");
+const cardCriticalTicketsEl = document.getElementById("card-critical-tickets");
+const dashboardAdminStrip = document.getElementById("dashboard-admin-strip");
+const dashAvgResEl = document.getElementById("dash-avg-res");
+const recentTicketsTbody = document.getElementById("recent-tickets-tbody");
+
+// Create ticket
 const createForm = document.getElementById("create-ticket-form");
 const titleInput = document.getElementById("ticket-title");
 const descriptionInput = document.getElementById("ticket-description");
 const charCounter = document.getElementById("char-counter");
 const submitBtn = document.getElementById("submit-btn");
 
+// Tickets view
+const ticketsTbody = document.getElementById("tickets-tbody");
+const resultsCountEl = document.getElementById("results-count");
 const filterSearch = document.getElementById("filter-search");
 const filterStatus = document.getElementById("filter-status");
 const filterCategory = document.getElementById("filter-category");
 const filterPriority = document.getElementById("filter-priority");
+const filterSentiment = document.getElementById("filter-sentiment");
 const clearFiltersBtn = document.getElementById("clear-filters-btn");
-
-const ticketListEl = document.getElementById("ticket-list");
-const resultsCountEl = document.getElementById("results-count");
 const pageInfoEl = document.getElementById("page-info");
 const pageSizeSelect = document.getElementById("page-size-select");
 const prevPageBtn = document.getElementById("prev-page-btn");
 const nextPageBtn = document.getElementById("next-page-btn");
 
-// App state
-let authMode = "login"; // "login" | "register"
+// Analytics KPIs & charts
+const kpiPositiveEl = document.getElementById("kpi-positive");
+const kpiNeutralEl = document.getElementById("kpi-neutral");
+const kpiNegativeEl = document.getElementById("kpi-negative");
+const kpiNegativePctEl = document.getElementById("kpi-negative-pct");
+const kpiTopEmotionEl = document.getElementById("kpi-top-emotion");
+const kpiAvgResolutionEl = document.getElementById("kpi-avg-resolution");
+const chartEmotionsEl = document.getElementById("chart-emotions");
+
+// Ticket details slide-over drawer
+const drawerBackdrop = document.getElementById("drawer-backdrop");
+const ticketDrawer = document.getElementById("ticket-drawer");
+const drawerCloseBtn = document.getElementById("drawer-close-btn");
+const drawerTicketIdEl = document.getElementById("drawer-ticket-id");
+const drawerTitleEl = document.getElementById("drawer-title");
+const drawerBodyEl = document.getElementById("drawer-body");
+
+// --- App State ---
+let authMode = "login";
 let currentUser = null;
+let currentView = "dashboard";
 let currentPage = 1;
 let totalPages = 0;
+let activeDrawerTicketId = null;
+let latestAdminStats = null;
+let chartInstances = {};
 let bannerTimer = null;
 let searchTimer = null;
 
-// --- Theme handling (follows system preference on first visit, remembers toggle) ---
+// --- Theme Handling ---
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   const isDark = theme === "dark";
-  themeToggleBtn.textContent = isDark ? "Light Mode" : "Dark Mode";
+  const label = isDark ? "Light Mode" : "Dark Mode";
+  themeToggleBtn.textContent = label;
   themeToggleBtn.setAttribute("aria-pressed", String(isDark));
+  if (authThemeToggleBtn) {
+    authThemeToggleBtn.textContent = label;
+    authThemeToggleBtn.setAttribute("aria-pressed", String(isDark));
+  }
+  if (latestAdminStats && isAdmin()) {
+    renderAllCharts(latestAdminStats);
+  }
 }
 
-themeToggleBtn.addEventListener("click", () => {
+function toggleTheme() {
   const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   try {
     localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
   } catch {
-    // Ignore storage errors (e.g., restricted browsing mode).
+    // Ignore storage errors.
   }
   applyTheme(nextTheme);
-});
+}
 
-// Sync initial button label with the theme chosen in <head>.
+themeToggleBtn.addEventListener("click", toggleTheme);
+if (authThemeToggleBtn) {
+  authThemeToggleBtn.addEventListener("click", toggleTheme);
+}
 applyTheme(document.documentElement.dataset.theme || "light");
 
-// --- Shared helpers ---
+// --- Helpers ---
 function showBanner(message, type = "success") {
   feedbackBanner.textContent = message;
-  feedbackBanner.className = `banner ${type}`;
-
-  if (bannerTimer) {
-    clearTimeout(bannerTimer);
-  }
+  feedbackBanner.className = `toast ${type}`;
+  if (bannerTimer) clearTimeout(bannerTimer);
   bannerTimer = setTimeout(() => {
-    feedbackBanner.className = "banner hidden";
+    feedbackBanner.className = "toast hidden";
   }, 4500);
 }
 
@@ -141,21 +212,16 @@ function setToken(token) {
 async function extractErrorMessage(response) {
   try {
     const data = await response.json();
-    if (typeof data.detail === "string") {
-      return data.detail;
-    }
+    if (typeof data.detail === "string") return data.detail;
     if (Array.isArray(data.detail) && data.detail.length > 0) {
       return data.detail.map((err) => err.msg).join(" | ");
     }
   } catch {
-    // Ignore JSON parse errors.
+    // Ignore parse errors.
   }
   return `Request failed (${response.status}).`;
 }
 
-/**
- * Wrapper around fetch() that attaches the JWT Bearer header and handles 401 expiry.
- */
 async function apiFetch(url, options = {}) {
   const headers = Object.assign({}, options.headers || {});
   const token = getToken();
@@ -164,9 +230,15 @@ async function apiFetch(url, options = {}) {
   }
 
   const response = await fetch(url, { ...options, headers });
-  if (response.status === 401 && !url.startsWith("/auth/login") && !url.startsWith("/auth/register")) {
+  if (
+    response.status === 401 &&
+    !url.startsWith("/auth/login") &&
+    !url.startsWith("/auth/register")
+  ) {
     setToken(null);
     currentUser = null;
+    latestAdminStats = null;
+    closeDrawer();
     updateViewForAuth();
     showBanner("Session expired or invalid. Please log in again.", "error");
     throw new Error("Unauthorized");
@@ -183,15 +255,79 @@ function createElement(tag, className, text) {
 
 function formatDate(isoString) {
   const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) {
-    return isoString;
-  }
+  if (Number.isNaN(date.getTime())) return isoString;
   return date.toLocaleString();
+}
+
+function formatShortDate(isoString) {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return isoString;
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
+
+function formatAvgResolution(hours) {
+  if (hours === null || hours === undefined) return "—";
+  if (hours < 1) {
+    const mins = Math.max(1, Math.round(hours * 60));
+    return `${mins} min`;
+  }
+  if (hours >= 48) {
+    return `${(hours / 24).toFixed(1)} days`;
+  }
+  return `${hours.toFixed(1)} hrs`;
 }
 
 function isAdmin() {
   return currentUser && currentUser.role === "admin";
 }
+
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+// --- Navigation & Mobile Sidebar ---
+function closeMobileSidebar() {
+  sidebar.classList.remove("open");
+  sidebarBackdrop.classList.add("hidden");
+}
+
+function switchView(view) {
+  if (view === "analytics" && !isAdmin()) {
+    view = "dashboard";
+  }
+  currentView = view;
+
+  for (const panel of document.querySelectorAll(".view-panel")) {
+    panel.classList.toggle("hidden", panel.id !== `view-${view}`);
+  }
+  for (const item of navItems) {
+    item.classList.toggle("active", item.dataset.view === view);
+  }
+
+  const meta = VIEW_META[view] || VIEW_META.dashboard;
+  viewTitleEl.textContent = meta.title;
+  viewSubtitleEl.textContent = meta.subtitle;
+  closeMobileSidebar();
+
+  if (view === "analytics" && latestAdminStats && isAdmin()) {
+    renderAllCharts(latestAdminStats);
+  }
+}
+
+for (const item of navItems) {
+  item.addEventListener("click", () => switchView(item.dataset.view));
+}
+
+topbarNewTicketBtn.addEventListener("click", () => switchView("create"));
+viewAllTicketsBtn.addEventListener("click", () => switchView("tickets"));
+openAnalyticsLink.addEventListener("click", () => switchView("analytics"));
+
+sidebarOpenBtn.addEventListener("click", () => {
+  sidebar.classList.add("open");
+  sidebarBackdrop.classList.remove("hidden");
+});
+sidebarCloseBtn.addEventListener("click", closeMobileSidebar);
+sidebarBackdrop.addEventListener("click", closeMobileSidebar);
 
 // --- Auth UI ---
 function setAuthMode(mode) {
@@ -215,16 +351,20 @@ function setAuthMode(mode) {
 
   if (isLogin) {
     authHeading.textContent = "Sign in to your account";
+    authSubheading.textContent = "Enter your credentials to access your support workspace.";
     authSubmitBtn.textContent = "Login";
     authPasswordInput.autocomplete = "current-password";
   } else if (isRegister) {
     authHeading.textContent = "Create a user account";
+    authSubheading.textContent = "Submit and track your support tickets with AI triage.";
     authSubmitBtn.textContent = "Register";
     authPasswordInput.autocomplete = "new-password";
   } else if (isForgot) {
     authHeading.textContent = "Forgot password";
+    authSubheading.textContent = "We will send a 6-digit verification code if your account exists.";
   } else if (isReset) {
     authHeading.textContent = "Enter reset code";
+    authSubheading.textContent = "Enter the 6-digit code from your email and choose a new password.";
   }
 }
 
@@ -235,13 +375,21 @@ function updateViewForAuth() {
   userBar.classList.toggle("hidden", !loggedIn);
 
   if (loggedIn) {
+    const admin = isAdmin();
     currentUserEmailEl.textContent = currentUser.email;
+    userAvatarEl.textContent = currentUser.email.charAt(0).toUpperCase();
     currentUserRoleEl.textContent = currentUser.role;
     currentUserRoleEl.className = `badge badge-role-${currentUser.role}`;
-    statsSection.classList.toggle("hidden", !isAdmin());
+    navAnalytics.classList.toggle("hidden", !admin);
+    dashboardAdminStrip.classList.toggle("hidden", !admin);
+    cardTotalSubEl.textContent = admin ? "All tickets across workspace" : "Your submitted tickets";
+    switchView(currentView);
   } else {
-    ticketListEl.replaceChildren();
-    statsSection.classList.add("hidden");
+    ticketsTbody.replaceChildren();
+    recentTicketsTbody.replaceChildren();
+    destroyAllCharts();
+    navAnalytics.classList.add("hidden");
+    dashboardAdminStrip.classList.add("hidden");
   }
 }
 
@@ -252,17 +400,14 @@ forgotPasswordLink.addEventListener("click", () => {
   forgotEmailInput.value = authEmailInput.value.trim();
   setAuthMode("forgot");
 });
-
 haveCodeLink.addEventListener("click", () => {
   resetEmailInput.value = forgotEmailInput.value.trim();
   setAuthMode("reset");
 });
-
 resendCodeLink.addEventListener("click", () => {
   forgotEmailInput.value = resetEmailInput.value.trim();
   setAuthMode("forgot");
 });
-
 forgotBackLoginLink.addEventListener("click", () => setAuthMode("login"));
 resetBackLoginLink.addEventListener("click", () => setAuthMode("login"));
 
@@ -276,16 +421,13 @@ forgotForm.addEventListener("submit", async (event) => {
 
   forgotSubmitBtn.disabled = true;
   forgotSubmitBtn.textContent = "Sending...";
-
   try {
     const response = await fetch("/auth/forgot-password", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email }),
     });
-    if (!response.ok) {
-      throw new Error(await extractErrorMessage(response));
-    }
+    if (!response.ok) throw new Error(await extractErrorMessage(response));
     const data = await response.json();
     resetEmailInput.value = email;
     resetOtpInput.value = "";
@@ -317,16 +459,13 @@ resetForm.addEventListener("submit", async (event) => {
 
   resetSubmitBtn.disabled = true;
   resetSubmitBtn.textContent = "Resetting...";
-
   try {
     const response = await fetch("/auth/reset-password", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, otp, new_password: newPassword }),
     });
-    if (!response.ok) {
-      throw new Error(await extractErrorMessage(response));
-    }
+    if (!response.ok) throw new Error(await extractErrorMessage(response));
     const data = await response.json();
     authEmailInput.value = email;
     authPasswordInput.value = "";
@@ -345,7 +484,6 @@ authForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const email = authEmailInput.value.trim();
   const password = authPasswordInput.value;
-
   if (!email || !password) {
     showBanner("Please enter both email and password.", "error");
     return;
@@ -353,7 +491,6 @@ authForm.addEventListener("submit", async (event) => {
 
   authSubmitBtn.disabled = true;
   authSubmitBtn.textContent = authMode === "login" ? "Signing in..." : "Creating account...";
-
   try {
     const endpoint = authMode === "login" ? "/auth/login" : "/auth/register";
     const response = await fetch(endpoint, {
@@ -361,17 +498,16 @@ authForm.addEventListener("submit", async (event) => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
     });
-    if (!response.ok) {
-      throw new Error(await extractErrorMessage(response));
-    }
+    if (!response.ok) throw new Error(await extractErrorMessage(response));
 
     const data = await response.json();
     setToken(data.access_token);
     currentUser = data.user;
     currentPage = 1;
+    currentView = "dashboard";
     authForm.reset();
     updateViewForAuth();
-    showBanner(`Welcome, ${currentUser.email}!`, "success");
+    showBanner(`Welcome back, ${currentUser.email}!`, "success");
     await refreshAll();
   } catch (err) {
     showBanner(err.message || "Authentication failed.", "error");
@@ -385,51 +521,380 @@ logoutBtn.addEventListener("click", async () => {
   try {
     await apiFetch("/auth/logout", { method: "POST" });
   } catch {
-    // Still clear client-side session even if token was already expired.
+    // Still clear client-side session.
   }
   setToken(null);
   currentUser = null;
+  latestAdminStats = null;
   currentPage = 1;
+  currentView = "dashboard";
+  closeDrawer();
   updateViewForAuth();
   showBanner("Logged out successfully.", "success");
 });
 
-// --- Dashboard stats (admin only) ---
-function renderStatGroup(container, countsMap) {
+// --- Charts (Chart.js with clean offline bar-chart fallback) ---
+function destroyChart(key) {
+  if (chartInstances[key]) {
+    chartInstances[key].destroy();
+    delete chartInstances[key];
+  }
+}
+
+function destroyAllCharts() {
+  for (const key of Object.keys(chartInstances)) {
+    destroyChart(key);
+  }
+}
+
+function barColorClass(label) {
+  const key = label.toLowerCase();
+  if (key === "positive" || key === "happy" || key === "satisfied") return "bar-fill bar-fill-positive";
+  if (key === "negative" || key === "critical") return "bar-fill bar-fill-negative";
+  if (key === "frustrated" || key === "angry" || key === "high") return "bar-fill bar-fill-orange";
+  if (key === "worried" || key === "medium") return "bar-fill bar-fill-worried";
+  if (key === "neutral" || key === "low") return "bar-fill bar-fill-neutral";
+  return "bar-fill bar-fill-primary";
+}
+
+function renderFallbackBars(container, mapOrPairs, total) {
   container.replaceChildren();
-  for (const [label, count] of Object.entries(countsMap)) {
-    const row = createElement("div", "stat-row");
-    row.appendChild(createElement("span", "", label));
-    row.appendChild(createElement("span", "stat-value", String(count)));
+  const entries = Array.isArray(mapOrPairs) ? mapOrPairs : Object.entries(mapOrPairs);
+  if (entries.length === 0) {
+    container.appendChild(createElement("p", "muted", "No data available yet."));
+    return;
+  }
+  const denom = Math.max(total, 1);
+  for (const [label, count] of entries) {
+    const pct = total > 0 ? Math.round((count / denom) * 1000) / 10 : 0;
+    const row = createElement("div", "bar-row");
+    const labelRow = createElement("div", "bar-label-row");
+    labelRow.appendChild(createElement("span", "", label));
+    labelRow.appendChild(createElement("strong", "", `${count} (${pct}%)`));
+    const track = createElement("div", "bar-track");
+    const fill = createElement("div", barColorClass(label));
+    fill.style.width = `${pct}%`;
+    track.appendChild(fill);
+    row.appendChild(labelRow);
+    row.appendChild(track);
     container.appendChild(row);
   }
 }
 
-async function fetchStats() {
-  if (!isAdmin()) return;
-  const response = await apiFetch("/stats");
-  if (!response.ok) {
-    throw new Error(await extractErrorMessage(response));
+function renderChartOrFallback({ key, canvasId, fallbackId, config, fallbackPairs, total }) {
+  const canvas = document.getElementById(canvasId);
+  const fallback = document.getElementById(fallbackId);
+  if (!canvas || !fallback) return;
+
+  if (typeof window.Chart !== "function") {
+    canvas.classList.add("hidden");
+    fallback.classList.remove("hidden");
+    renderFallbackBars(fallback, fallbackPairs, total);
+    return;
   }
-  const stats = await response.json();
-  totalCountEl.textContent = `Total: ${stats.total}`;
-  renderStatGroup(statsStatusEl, stats.by_status);
-  renderStatGroup(statsCategoryEl, stats.by_category);
-  renderStatGroup(statsPriorityEl, stats.by_priority);
+
+  canvas.classList.remove("hidden");
+  fallback.classList.add("hidden");
+  destroyChart(key);
+  chartInstances[key] = new window.Chart(canvas.getContext("2d"), config);
 }
 
-// --- Tickets, history & pagination ---
-function buildFilterQueryString() {
-  const params = new URLSearchParams();
-  params.set("page", String(currentPage));
-  params.set("page_size", pageSizeSelect.value);
-  if (filterStatus.value) params.set("status", filterStatus.value);
-  if (filterCategory.value) params.set("category", filterCategory.value);
-  if (filterPriority.value) params.set("priority", filterPriority.value);
-  if (filterSearch.value.trim()) params.set("search", filterSearch.value.trim());
-  return `?${params.toString()}`;
+function renderAllCharts(stats) {
+  const textColor = cssVar("--text-secondary") || "#334155";
+  const gridColor = cssVar("--border") || "#e2e8f0";
+  const primaryColor = cssVar("--primary") || "#4f46e5";
+
+  const trendLabels = (stats.monthly_trends || []).map((p) => p.month);
+  const trendValues = (stats.monthly_trends || []).map((p) => p.count);
+  const trendPairs = (stats.monthly_trends || []).map((p) => [p.month, p.count]);
+  const trendMax = trendValues.reduce((acc, v) => Math.max(acc, v), 0);
+
+  const lineConfig = {
+    type: "line",
+    data: {
+      labels: trendLabels.length ? trendLabels : ["No data"],
+      datasets: [
+        {
+          label: "Tickets Created",
+          data: trendValues.length ? trendValues : [0],
+          borderColor: primaryColor,
+          backgroundColor: "rgba(99, 102, 241, 0.16)",
+          borderWidth: 2.5,
+          tension: 0.35,
+          fill: true,
+          pointRadius: 4,
+          pointHoverRadius: 6,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: textColor }, grid: { color: gridColor } },
+        y: { beginAtZero: true, ticks: { color: textColor, precision: 0 }, grid: { color: gridColor } },
+      },
+    },
+  };
+
+  const sentLabels = Object.keys(stats.by_sentiment);
+  const sentValues = Object.values(stats.by_sentiment);
+  const sentColors = [cssVar("--bar-pos"), cssVar("--bar-neu"), cssVar("--bar-neg")];
+
+  const sentimentConfig = {
+    type: "doughnut",
+    data: {
+      labels: sentLabels,
+      datasets: [{ data: sentValues, backgroundColor: sentColors, borderWidth: 0 }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: "62%",
+      plugins: { legend: { position: "bottom", labels: { color: textColor } } },
+    },
+  };
+
+  // Dashboard preview charts
+  renderChartOrFallback({
+    key: "dashTrends",
+    canvasId: "canvas-dash-trends",
+    fallbackId: "fallback-dash-trends",
+    config: lineConfig,
+    fallbackPairs: trendPairs,
+    total: trendMax,
+  });
+  renderChartOrFallback({
+    key: "dashSentiment",
+    canvasId: "canvas-dash-sentiment",
+    fallbackId: "fallback-dash-sentiment",
+    config: sentimentConfig,
+    fallbackPairs: stats.by_sentiment,
+    total: stats.total,
+  });
+
+  // Full analytics charts
+  renderChartOrFallback({
+    key: "monthlyTrends",
+    canvasId: "canvas-monthly-trends",
+    fallbackId: "fallback-monthly-trends",
+    config: lineConfig,
+    fallbackPairs: trendPairs,
+    total: trendMax,
+  });
+  renderChartOrFallback({
+    key: "sentiment",
+    canvasId: "canvas-sentiment",
+    fallbackId: "chart-sentiment",
+    config: sentimentConfig,
+    fallbackPairs: stats.by_sentiment,
+    total: stats.total,
+  });
+
+  const catLabels = Object.keys(stats.by_category);
+  const catValues = Object.values(stats.by_category);
+  renderChartOrFallback({
+    key: "category",
+    canvasId: "canvas-category",
+    fallbackId: "fallback-category",
+    config: {
+      type: "doughnut",
+      data: {
+        labels: catLabels,
+        datasets: [
+          {
+            data: catValues,
+            backgroundColor: ["#6366f1", "#0ea5e9", "#8b5cf6", "#14b8a6", "#64748b"],
+            borderWidth: 0,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "58%",
+        plugins: { legend: { position: "bottom", labels: { color: textColor } } },
+      },
+    },
+    fallbackPairs: stats.by_category,
+    total: stats.total,
+  });
+
+  const prioLabels = ["Low", "Medium", "High", "Critical"];
+  const prioValues = prioLabels.map((p) => stats.by_priority[p] ?? 0);
+  renderChartOrFallback({
+    key: "priority",
+    canvasId: "canvas-priority",
+    fallbackId: "fallback-priority",
+    config: {
+      type: "bar",
+      data: {
+        labels: prioLabels,
+        datasets: [
+          {
+            label: "Tickets",
+            data: prioValues,
+            backgroundColor: [
+              cssVar("--bar-neu"),
+              cssVar("--bar-worried"),
+              cssVar("--bar-orange"),
+              cssVar("--bar-neg"),
+            ],
+            borderRadius: 6,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: textColor }, grid: { display: false } },
+          y: { beginAtZero: true, ticks: { color: textColor, precision: 0 }, grid: { color: gridColor } },
+        },
+      },
+    },
+    fallbackPairs: prioLabels.map((p) => [p, stats.by_priority[p] ?? 0]),
+    total: stats.total,
+  });
+
+  // Customer Emotions horizontal breakdown (always rendered)
+  renderFallbackBars(chartEmotionsEl, stats.by_emotion, stats.total);
 }
 
+// --- Statistics Fetching ---
+function updateTopCards(total, openCount, resolvedCount, criticalCount) {
+  cardTotalTicketsEl.textContent = String(total);
+  cardOpenTicketsEl.textContent = String(openCount);
+  cardResolvedTicketsEl.textContent = String(resolvedCount);
+  cardCriticalTicketsEl.textContent = String(criticalCount);
+}
+
+async function fetchStats() {
+  if (isAdmin()) {
+    const response = await apiFetch("/stats");
+    if (!response.ok) throw new Error(await extractErrorMessage(response));
+    const stats = await response.json();
+    latestAdminStats = stats;
+
+    updateTopCards(
+      stats.total,
+      stats.by_status.Open ?? 0,
+      stats.by_status.Resolved ?? 0,
+      stats.by_priority.Critical ?? 0
+    );
+
+    const avgLabel = formatAvgResolution(stats.avg_resolution_hours);
+    dashAvgResEl.textContent = `Avg Resolution: ${avgLabel}`;
+    kpiAvgResolutionEl.textContent = avgLabel;
+    kpiPositiveEl.textContent = String(stats.by_sentiment.Positive ?? 0);
+    kpiNeutralEl.textContent = String(stats.by_sentiment.Neutral ?? 0);
+    kpiNegativeEl.textContent = String(stats.by_sentiment.Negative ?? 0);
+    kpiNegativePctEl.textContent = `${stats.negative_percentage ?? 0}%`;
+    kpiTopEmotionEl.textContent = stats.most_common_emotion || "—";
+
+    renderAllCharts(stats);
+  } else {
+    const response = await apiFetch("/tickets/summary");
+    if (!response.ok) throw new Error(await extractErrorMessage(response));
+    const summary = await response.json();
+    updateTopCards(
+      summary.total,
+      summary.open_count,
+      summary.resolved_count,
+      summary.critical_count
+    );
+  }
+}
+
+// --- Ticket Table Rendering ---
+function buildTicketRow(ticket) {
+  const tr = createElement("tr");
+  tr.addEventListener("click", () => openTicketDrawer(ticket));
+
+  tr.appendChild(createElement("td", "muted", `#${ticket.id}`));
+
+  // Title + triage source chip
+  const titleTd = createElement("td");
+  titleTd.appendChild(createElement("span", "cell-title-main", ticket.title));
+  const sub = createElement("div", "cell-title-sub");
+  sub.appendChild(
+    createElement("span", `badge badge-source-${ticket.triage_source}`, ticket.triage_source)
+  );
+  if (isAdmin()) {
+    sub.appendChild(createElement("span", "", ticket.owner_email || "Legacy"));
+  }
+  titleTd.appendChild(sub);
+  tr.appendChild(titleTd);
+
+  // Category
+  const catTd = createElement("td");
+  catTd.appendChild(createElement("span", "badge badge-category", ticket.category));
+  tr.appendChild(catTd);
+
+  // Priority + AI recommended indicator when overridden
+  const prioTd = createElement("td");
+  const prioStack = createElement("div", "cell-stack");
+  prioStack.appendChild(
+    createElement("span", `badge badge-priority-${ticket.priority.toLowerCase()}`, ticket.priority)
+  );
+  const recPrio = ticket.recommended_priority || ticket.priority;
+  if (recPrio !== ticket.priority) {
+    prioStack.appendChild(
+      createElement("span", "badge badge-rec-priority-override", `AI Rec: ${recPrio}`)
+    );
+  }
+  prioTd.appendChild(prioStack);
+  tr.appendChild(prioTd);
+
+  // Sentiment + Customer emotion
+  const sentTd = createElement("td");
+  const sentStack = createElement("div", "cell-stack");
+  const sentVal = ticket.sentiment || "Neutral";
+  sentStack.appendChild(
+    createElement("span", `badge badge-sentiment-${sentVal.toLowerCase()}`, sentVal)
+  );
+  const emoVal = ticket.customer_emotion || "Neutral";
+  sentStack.appendChild(
+    createElement("span", `badge badge-emotion-${emoVal.toLowerCase()}`, emoVal)
+  );
+  sentTd.appendChild(sentStack);
+  tr.appendChild(sentTd);
+
+  // Status
+  const statusTd = createElement("td");
+  const statusCls = `badge badge-status-${ticket.status.toLowerCase().replace(/\s+/g, "-")}`;
+  statusTd.appendChild(createElement("span", statusCls, ticket.status));
+  tr.appendChild(statusTd);
+
+  // Created date (converted from UTC marker to local date)
+  tr.appendChild(createElement("td", "muted", formatShortDate(ticket.created_at)));
+
+  // Action button
+  const actionTd = createElement("td");
+  const viewBtn = createElement("button", "btn btn-secondary btn-sm", "View Details");
+  viewBtn.type = "button";
+  viewBtn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    openTicketDrawer(ticket);
+  });
+  actionTd.appendChild(viewBtn);
+  tr.appendChild(actionTd);
+
+  return tr;
+}
+
+function renderEmptyTable(tbody, message) {
+  tbody.replaceChildren();
+  const tr = createElement("tr");
+  const td = createElement("td", "empty-cell", message);
+  td.colSpan = 8;
+  tr.appendChild(td);
+  tbody.appendChild(tr);
+}
+
+// --- Ticket Details Slide-Over Drawer ---
 function buildSelect(options, selectedValue, ariaLabel) {
   const select = createElement("select");
   select.setAttribute("aria-label", ariaLabel);
@@ -444,88 +909,111 @@ function buildSelect(options, selectedValue, ariaLabel) {
 
 function formatHistoryEntry(entry) {
   if (entry.field_name === "created") {
-    return `Created (status: ${entry.new_value})`;
+    return `Ticket created (status: ${entry.new_value})`;
   }
   const oldVal = entry.old_value ?? "(none)";
   return `${entry.field_name}: ${oldVal} → ${entry.new_value}`;
 }
 
-function renderHistorySection(history) {
-  const entries = Array.isArray(history) ? history : [];
-  const details = createElement("details", "ticket-details");
-  details.appendChild(createElement("summary", "", `History (${entries.length})`));
+function openTicketDrawer(ticket) {
+  activeDrawerTicketId = ticket.id;
+  drawerTicketIdEl.textContent = `Ticket #${ticket.id} · ${ticket.owner_email || "Legacy (no owner)"}`;
+  drawerTitleEl.textContent = ticket.title;
+  drawerBodyEl.replaceChildren();
 
-  if (entries.length === 0) {
-    details.appendChild(createElement("p", "muted", "No history recorded yet."));
-    return details;
-  }
-
-  const list = createElement("ul", "history-list");
-  for (const entry of entries) {
-    const item = createElement("li", "history-item");
-    item.appendChild(createElement("span", "", formatHistoryEntry(entry)));
-    const actor = entry.changed_by_email || "unknown";
-    item.appendChild(
-      createElement("span", "history-meta", `${actor} · ${formatDate(entry.changed_at)}`)
-    );
-    list.appendChild(item);
-  }
-  details.appendChild(list);
-  return details;
-}
-
-function renderTicketCard(ticket) {
-  const card = createElement("article", "ticket-card");
-
-  const top = createElement("div", "ticket-top");
-  const headingBox = createElement("div");
-  headingBox.appendChild(createElement("h3", "ticket-title", `#${ticket.id} — ${ticket.title}`));
-
-  const ownerText = ticket.owner_email || "Legacy (no owner)";
-  const metaParts = [
-    `Created: ${formatDate(ticket.created_at)}`,
-    `Updated: ${formatDate(ticket.updated_at)}`,
-  ];
-  if (isAdmin()) {
-    metaParts.push(`Owner: ${ownerText}`);
-  }
-  headingBox.appendChild(createElement("div", "ticket-meta", metaParts.join(" · ")));
-
-  const badges = createElement("div", "badges");
+  // Top badges
+  const badgeRow = createElement("div", "detail-badges");
   const statusCls = `badge badge-status-${ticket.status.toLowerCase().replace(/\s+/g, "-")}`;
-  badges.appendChild(createElement("span", statusCls, ticket.status));
-  badges.appendChild(
+  badgeRow.appendChild(createElement("span", statusCls, ticket.status));
+  badgeRow.appendChild(
     createElement("span", `badge badge-priority-${ticket.priority.toLowerCase()}`, ticket.priority)
   );
-  badges.appendChild(createElement("span", "badge badge-category", ticket.category));
-  badges.appendChild(
+  badgeRow.appendChild(createElement("span", "badge badge-category", ticket.category));
+  badgeRow.appendChild(
     createElement("span", `badge badge-source-${ticket.triage_source}`, ticket.triage_source)
   );
+  drawerBodyEl.appendChild(badgeRow);
 
-  top.appendChild(headingBox);
-  top.appendChild(badges);
-  card.appendChild(top);
+  // AI Summary
+  const sumSec = createElement("div", "detail-section");
+  sumSec.appendChild(createElement("h3", "", "AI-Generated Summary"));
+  sumSec.appendChild(createElement("div", "summary-callout", ticket.summary));
+  drawerBodyEl.appendChild(sumSec);
 
-  // 2-line summary
-  card.appendChild(createElement("div", "ticket-summary", ticket.summary));
+  // Key metadata grid (Sentiment, Emotion, Recommended Priority, Timestamps)
+  const metaSec = createElement("div", "detail-section");
+  metaSec.appendChild(createElement("h3", "", "Sentiment & Priority Insights"));
+  const grid = createElement("div", "detail-grid");
+
+  const sentVal = ticket.sentiment || "Neutral";
+  const sentCard = createElement("div", "detail-kv");
+  sentCard.appendChild(createElement("span", "detail-kv-label", "Sentiment"));
+  const scoreSuffix =
+    ticket.sentiment_score !== null && ticket.sentiment_score !== undefined
+      ? ` (${ticket.sentiment_score.toFixed(2)})`
+      : "";
+  sentCard.appendChild(
+    createElement("span", `badge badge-sentiment-${sentVal.toLowerCase()}`, `${sentVal}${scoreSuffix}`)
+  );
+  grid.appendChild(sentCard);
+
+  const emoVal = ticket.customer_emotion || "Neutral";
+  const emoCard = createElement("div", "detail-kv");
+  emoCard.appendChild(createElement("span", "detail-kv-label", "Customer Emotion"));
+  emoCard.appendChild(
+    createElement("span", `badge badge-emotion-${emoVal.toLowerCase()}`, emoVal)
+  );
+  grid.appendChild(emoCard);
+
+  const recPrio = ticket.recommended_priority || ticket.priority;
+  const recCard = createElement("div", "detail-kv");
+  recCard.appendChild(createElement("span", "detail-kv-label", "AI Recommended Priority"));
+  recCard.appendChild(
+    createElement(
+      "span",
+      `badge badge-priority-${recPrio.toLowerCase()}`,
+      recPrio
+    )
+  );
+  grid.appendChild(recCard);
+
+  const timeCard = createElement("div", "detail-kv");
+  timeCard.appendChild(createElement("span", "detail-kv-label", "Created / Updated"));
+  timeCard.appendChild(createElement("span", "muted", `${formatDate(ticket.created_at)}`));
+  timeCard.appendChild(createElement("span", "muted", `Updated: ${formatDate(ticket.updated_at)}`));
+  grid.appendChild(timeCard);
+
+  metaSec.appendChild(grid);
+  drawerBodyEl.appendChild(metaSec);
 
   // Full description
-  const descDetails = createElement("details", "ticket-details");
-  descDetails.appendChild(createElement("summary", "", "View full description"));
-  descDetails.appendChild(createElement("p", "ticket-description-body", ticket.description));
-  card.appendChild(descDetails);
+  const descSec = createElement("div", "detail-section");
+  descSec.appendChild(createElement("h3", "", "Full Description"));
+  descSec.appendChild(createElement("div", "description-box", ticket.description));
+  drawerBodyEl.appendChild(descSec);
 
-  // Audit history timeline
-  card.appendChild(renderHistorySection(ticket.history));
-
-  // Admin-only management controls (also strictly enforced on the backend API)
+  // Admin management controls
   if (isAdmin()) {
-    const controls = createElement("div", "ticket-controls");
+    const adminSec = createElement("div", "detail-section");
+    adminSec.appendChild(createElement("h3", "", "Admin Controls"));
+    const panel = createElement("div", "drawer-admin-panel");
 
-    const overrideGroup = createElement("div", "override-controls");
-    const categorySelect = buildSelect(CATEGORIES, ticket.category, `Category for ticket ${ticket.id}`);
-    const prioritySelect = buildSelect(PRIORITIES, ticket.priority, `Priority for ticket ${ticket.id}`);
-    const saveBtn = createElement("button", "btn btn-secondary", "Save Labels");
+    const row = createElement("div", "drawer-admin-row");
+    const catWrap = createElement("div");
+    catWrap.appendChild(createElement("label", "", "Category"));
+    const categorySelect = buildSelect(CATEGORIES, ticket.category, "Ticket category");
+    catWrap.appendChild(categorySelect);
+
+    const prioWrap = createElement("div");
+    prioWrap.appendChild(createElement("label", "", "Priority"));
+    const prioritySelect = buildSelect(PRIORITIES, ticket.priority, "Ticket priority");
+    prioWrap.appendChild(prioritySelect);
+    row.appendChild(catWrap);
+    row.appendChild(prioWrap);
+    panel.appendChild(row);
+
+    const actions = createElement("div", "drawer-admin-actions");
+    const saveBtn = createElement("button", "btn btn-secondary btn-sm", "Save Labels");
     saveBtn.type = "button";
     saveBtn.addEventListener("click", () => {
       updateTicket(ticket.id, {
@@ -534,52 +1022,94 @@ function renderTicketCard(ticket) {
       });
     });
 
-    overrideGroup.appendChild(categorySelect);
-    overrideGroup.appendChild(prioritySelect);
-    overrideGroup.appendChild(saveBtn);
-
-    const actionGroup = createElement("div", "action-controls");
     const nextStatus = NEXT_STATUS[ticket.status];
     const statusBtn = createElement(
       "button",
-      "btn btn-primary",
+      "btn btn-primary btn-sm",
       nextStatus ? `Mark ${nextStatus}` : "Resolved"
     );
     statusBtn.type = "button";
     if (!nextStatus) {
       statusBtn.disabled = true;
     } else {
-      statusBtn.addEventListener("click", () => {
-        updateTicket(ticket.id, { status: nextStatus });
-      });
+      statusBtn.addEventListener("click", () => updateTicket(ticket.id, { status: nextStatus }));
     }
 
-    const deleteBtn = createElement("button", "btn btn-danger", "Delete");
+    const deleteBtn = createElement("button", "btn btn-danger btn-sm", "Delete");
     deleteBtn.type = "button";
     deleteBtn.addEventListener("click", () => deleteTicket(ticket.id));
 
-    actionGroup.appendChild(statusBtn);
-    actionGroup.appendChild(deleteBtn);
-
-    controls.appendChild(overrideGroup);
-    controls.appendChild(actionGroup);
-    card.appendChild(controls);
+    actions.appendChild(saveBtn);
+    actions.appendChild(statusBtn);
+    actions.appendChild(deleteBtn);
+    panel.appendChild(actions);
+    adminSec.appendChild(panel);
+    drawerBodyEl.appendChild(adminSec);
   }
 
-  return card;
+  // History timeline
+  const histSec = createElement("div", "detail-section");
+  const history = Array.isArray(ticket.history) ? ticket.history : [];
+  histSec.appendChild(createElement("h3", "", `Ticket History Timeline (${history.length})`));
+
+  if (history.length === 0) {
+    histSec.appendChild(createElement("p", "muted", "No history recorded yet."));
+  } else {
+    const timeline = createElement("ul", "timeline");
+    for (const entry of history) {
+      const item = createElement("li", "timeline-item");
+      item.appendChild(createElement("div", "timeline-title", formatHistoryEntry(entry)));
+      const actor = entry.changed_by_email || "unknown";
+      item.appendChild(
+        createElement("div", "timeline-meta", `${actor} · ${formatDate(entry.changed_at)}`)
+      );
+      timeline.appendChild(item);
+    }
+    histSec.appendChild(timeline);
+  }
+  drawerBodyEl.appendChild(histSec);
+
+  drawerBackdrop.classList.remove("hidden");
+  ticketDrawer.classList.remove("hidden");
+}
+
+function closeDrawer() {
+  activeDrawerTicketId = null;
+  drawerBackdrop.classList.add("hidden");
+  ticketDrawer.classList.add("hidden");
+}
+
+drawerCloseBtn.addEventListener("click", closeDrawer);
+drawerBackdrop.addEventListener("click", closeDrawer);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    closeDrawer();
+    closeMobileSidebar();
+  }
+});
+
+// --- Data Fetching ---
+function buildFilterQueryString() {
+  const params = new URLSearchParams();
+  params.set("page", String(currentPage));
+  params.set("page_size", pageSizeSelect.value);
+  if (filterStatus.value) params.set("status", filterStatus.value);
+  if (filterCategory.value) params.set("category", filterCategory.value);
+  if (filterPriority.value) params.set("priority", filterPriority.value);
+  if (filterSentiment.value) params.set("sentiment", filterSentiment.value);
+  if (filterSearch.value.trim()) params.set("search", filterSearch.value.trim());
+  return `?${params.toString()}`;
 }
 
 function updatePaginationControls(data) {
   totalPages = data.total_pages;
   resultsCountEl.textContent = `${data.total} total`;
-
   if (data.total === 0) {
     pageInfoEl.textContent = "No results";
     prevPageBtn.disabled = true;
     nextPageBtn.disabled = true;
     return;
   }
-
   pageInfoEl.textContent = `Page ${data.page} of ${data.total_pages}`;
   prevPageBtn.disabled = data.page <= 1;
   nextPageBtn.disabled = data.page >= data.total_pages;
@@ -587,42 +1117,46 @@ function updatePaginationControls(data) {
 
 async function fetchTickets() {
   const response = await apiFetch(`/tickets${buildFilterQueryString()}`);
-  if (!response.ok) {
-    throw new Error(await extractErrorMessage(response));
-  }
+  if (!response.ok) throw new Error(await extractErrorMessage(response));
   const data = await response.json();
 
-  // If the current page became empty after a delete, step back cleanly.
   if (data.items.length === 0 && currentPage > 1 && data.total > 0) {
     currentPage = Math.max(1, data.total_pages);
     return fetchTickets();
   }
 
   updatePaginationControls(data);
-  ticketListEl.replaceChildren();
+  ticketsTbody.replaceChildren();
   if (data.items.length === 0) {
-    ticketListEl.appendChild(
-      createElement("div", "empty-state", "No tickets match the current filters.")
-    );
+    renderEmptyTable(ticketsTbody, "No tickets match the current filters.");
     return;
   }
-
   for (const ticket of data.items) {
-    ticketListEl.appendChild(renderTicketCard(ticket));
+    ticketsTbody.appendChild(buildTicketRow(ticket));
+  }
+}
+
+async function fetchRecentTickets() {
+  const response = await apiFetch("/tickets?page=1&page_size=5");
+  if (!response.ok) throw new Error(await extractErrorMessage(response));
+  const data = await response.json();
+  recentTicketsTbody.replaceChildren();
+  if (data.items.length === 0) {
+    renderEmptyTable(recentTicketsTbody, "No tickets yet. Submit your first ticket to get started!");
+    return;
+  }
+  for (const ticket of data.items) {
+    recentTicketsTbody.appendChild(buildTicketRow(ticket));
   }
 }
 
 async function refreshAll() {
   if (!currentUser) return;
   try {
-    const tasks = [fetchTickets()];
-    if (isAdmin()) {
-      tasks.push(fetchStats());
-    }
-    await Promise.all(tasks);
+    await Promise.all([fetchStats(), fetchTickets(), fetchRecentTickets()]);
   } catch (err) {
     if (err.message !== "Unauthorized") {
-      showBanner(err.message || "Failed to load tickets.", "error");
+      showBanner(err.message || "Failed to load dashboard data.", "error");
     }
   }
 }
@@ -634,10 +1168,12 @@ async function updateTicket(ticketId, payload) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    if (!response.ok) {
-      throw new Error(await extractErrorMessage(response));
-    }
+    if (!response.ok) throw new Error(await extractErrorMessage(response));
+    const updated = await response.json();
     showBanner(`Ticket #${ticketId} updated.`, "success");
+    if (activeDrawerTicketId === ticketId) {
+      openTicketDrawer(updated);
+    }
     await refreshAll();
   } catch (err) {
     if (err.message !== "Unauthorized") {
@@ -652,9 +1188,8 @@ async function deleteTicket(ticketId) {
 
   try {
     const response = await apiFetch(`/tickets/${ticketId}`, { method: "DELETE" });
-    if (!response.ok) {
-      throw new Error(await extractErrorMessage(response));
-    }
+    if (!response.ok) throw new Error(await extractErrorMessage(response));
+    closeDrawer();
     showBanner(`Ticket #${ticketId} deleted.`, "success");
     await refreshAll();
   } catch (err) {
@@ -664,14 +1199,13 @@ async function deleteTicket(ticketId) {
   }
 }
 
-// --- Event listeners ---
+// --- Create Ticket Form ---
 descriptionInput.addEventListener("input", () => {
   charCounter.textContent = `${descriptionInput.value.length} / 2000`;
 });
 
 createForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-
   const title = titleInput.value.trim();
   const description = descriptionInput.value.trim();
   if (!title || !description) {
@@ -681,25 +1215,24 @@ createForm.addEventListener("submit", async (event) => {
 
   submitBtn.disabled = true;
   submitBtn.textContent = "Triaging...";
-
   try {
     const response = await apiFetch("/tickets", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title, description }),
     });
-    if (!response.ok) {
-      throw new Error(await extractErrorMessage(response));
-    }
+    if (!response.ok) throw new Error(await extractErrorMessage(response));
     const created = await response.json();
     createForm.reset();
     charCounter.textContent = "0 / 2000";
     currentPage = 1;
     showBanner(
-      `Ticket #${created.id} created (${created.category} / ${created.priority}, ${created.triage_source}).`,
+      `Ticket #${created.id} created (${created.category} / ${created.priority} / ${created.sentiment}).`,
       "success"
     );
     await refreshAll();
+    switchView("tickets");
+    openTicketDrawer(created);
   } catch (err) {
     if (err.message !== "Unauthorized") {
       showBanner(err.message || "Could not create ticket.", "error");
@@ -710,6 +1243,7 @@ createForm.addEventListener("submit", async (event) => {
   }
 });
 
+// --- Filter & Pagination Listeners ---
 function onFilterChange() {
   currentPage = 1;
   fetchTickets().catch((err) => {
@@ -720,6 +1254,7 @@ function onFilterChange() {
 filterStatus.addEventListener("change", onFilterChange);
 filterCategory.addEventListener("change", onFilterChange);
 filterPriority.addEventListener("change", onFilterChange);
+filterSentiment.addEventListener("change", onFilterChange);
 pageSizeSelect.addEventListener("change", onFilterChange);
 
 filterSearch.addEventListener("input", () => {
@@ -732,6 +1267,7 @@ clearFiltersBtn.addEventListener("click", () => {
   filterStatus.value = "";
   filterCategory.value = "";
   filterPriority.value = "";
+  filterSentiment.value = "";
   currentPage = 1;
   fetchTickets().catch((err) => {
     if (err.message !== "Unauthorized") showBanner(err.message, "error");
@@ -756,7 +1292,7 @@ nextPageBtn.addEventListener("click", () => {
   }
 });
 
-// --- Startup: restore session if a valid token is stored ---
+// --- Startup ---
 async function initApp() {
   setAuthMode("login");
   const token = getToken();
