@@ -15,6 +15,8 @@ const NEXT_STATUS = {
 };
 const TOKEN_STORAGE_KEY = "auth_token";
 const THEME_STORAGE_KEY = "theme";
+const PAGE_SIZE_STORAGE_KEY = "tikuvo_page_size";
+const SIDEBAR_STORAGE_KEY = "tikuvo_sidebar_collapsed";
 
 const VIEW_META = {
   dashboard: {
@@ -32,6 +34,14 @@ const VIEW_META = {
   analytics: {
     title: "Analytics",
     subtitle: "TIKUVO insights — trends, category volume, priority breakdown, and customer sentiment.",
+  },
+  settings: {
+    title: "Settings",
+    subtitle: "Manage appearance, workspace defaults, and security preferences.",
+  },
+  profile: {
+    title: "Your Profile",
+    subtitle: "Account information and ticket activity summary in TIKUVO.",
   },
 };
 
@@ -70,12 +80,18 @@ const resetBackLoginLink = document.getElementById("reset-back-login-link");
 
 // Shell & navigation
 const appWorkspace = document.getElementById("app-workspace");
+const authBrandBtn = document.getElementById("auth-brand-btn");
+const brandHomeBtn = document.getElementById("brand-home-btn");
 const sidebar = document.getElementById("sidebar");
 const sidebarBackdrop = document.getElementById("sidebar-backdrop");
 const sidebarOpenBtn = document.getElementById("sidebar-open-btn");
+const sidebarCollapseBtn = document.getElementById("sidebar-collapse-btn");
 const sidebarCloseBtn = document.getElementById("sidebar-close-btn");
 const navItems = Array.from(document.querySelectorAll(".nav-item[data-view]"));
+const navGroupInsights = document.getElementById("nav-group-insights");
 const navAnalytics = document.getElementById("nav-analytics");
+const sidebarSignoutBtn = document.getElementById("sidebar-signout-btn");
+const sidebarProfileBtn = document.getElementById("sidebar-profile-btn");
 const viewTitleEl = document.getElementById("view-title");
 const viewSubtitleEl = document.getElementById("view-subtitle");
 const topbarNewTicketBtn = document.getElementById("topbar-new-ticket-btn");
@@ -87,6 +103,30 @@ const userAvatarEl = document.getElementById("user-avatar");
 const currentUserEmailEl = document.getElementById("current-user-email");
 const currentUserRoleEl = document.getElementById("current-user-role");
 const logoutBtn = document.getElementById("logout-btn");
+
+// Settings & Profile view elements
+const settingsPageSizeSelect = document.getElementById("settings-page-size");
+const settingsResetPasswordBtn = document.getElementById("settings-reset-password-btn");
+const themeChoiceButtons = Array.from(document.querySelectorAll(".segment-btn[data-theme-choice]"));
+
+const profileAvatarLgEl = document.getElementById("profile-avatar-lg");
+const profileUserEmailEl = document.getElementById("profile-user-email");
+const profileRoleBadgeEl = document.getElementById("profile-role-badge");
+const profileUserCreatedEl = document.getElementById("profile-user-created");
+const profileOpenSettingsBtn = document.getElementById("profile-open-settings-btn");
+const profileOpenTicketsBtn = document.getElementById("profile-open-tickets-btn");
+const profileStatTotalEl = document.getElementById("profile-stat-total");
+const profileStatOpenEl = document.getElementById("profile-stat-open");
+const profileStatResolvedEl = document.getElementById("profile-stat-resolved");
+const profileStatCriticalEl = document.getElementById("profile-stat-critical");
+
+// Sign-out confirmation modal
+const confirmModalBackdrop = document.getElementById("confirm-modal-backdrop");
+const confirmModalTitleEl = document.getElementById("confirm-modal-title");
+const confirmModalMessageEl = document.getElementById("confirm-modal-message");
+const confirmCancelBtn = document.getElementById("confirm-cancel-btn");
+const confirmAcceptBtn = document.getElementById("confirm-accept-btn");
+let pendingConfirmAction = null;
 
 // Dashboard top 4 stat cards
 const cardTotalTicketsEl = document.getElementById("card-total-tickets");
@@ -153,29 +193,67 @@ let bannerTimer = null;
 let searchTimer = null;
 
 // --- Theme Handling ---
+function getThemePreference() {
+  try {
+    return localStorage.getItem(THEME_STORAGE_KEY) || "system";
+  } catch {
+    return "system";
+  }
+}
+
+function resolveTheme(preference) {
+  if (preference === "light" || preference === "dark") return preference;
+  const prefersDark =
+    window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  return prefersDark ? "dark" : "light";
+}
+
+function syncThemeChoiceButtons(preference) {
+  for (const btn of themeChoiceButtons) {
+    const active = btn.dataset.themeChoice === preference;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  }
+}
+
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   const isDark = theme === "dark";
-  const label = isDark ? "Light Mode" : "Dark Mode";
-  themeToggleBtn.textContent = label;
+  const actionLabel = isDark ? "Switch to light mode" : "Switch to dark mode";
+  themeToggleBtn.setAttribute("aria-label", actionLabel);
+  themeToggleBtn.setAttribute("title", actionLabel);
   themeToggleBtn.setAttribute("aria-pressed", String(isDark));
   if (authThemeToggleBtn) {
-    authThemeToggleBtn.textContent = label;
+    authThemeToggleBtn.setAttribute("aria-label", actionLabel);
+    authThemeToggleBtn.setAttribute("title", actionLabel);
     authThemeToggleBtn.setAttribute("aria-pressed", String(isDark));
   }
+  syncThemeChoiceButtons(getThemePreference());
   if (latestAdminStats && isAdmin()) {
     renderAllCharts(latestAdminStats);
   }
 }
 
-function toggleTheme() {
-  const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+function setThemePreference(preference) {
   try {
-    localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+    if (preference === "system") {
+      localStorage.removeItem(THEME_STORAGE_KEY);
+    } else {
+      localStorage.setItem(THEME_STORAGE_KEY, preference);
+    }
   } catch {
     // Ignore storage errors.
   }
-  applyTheme(nextTheme);
+  applyTheme(resolveTheme(preference));
+}
+
+function toggleTheme() {
+  const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  setThemePreference(nextTheme);
+}
+
+for (const btn of themeChoiceButtons) {
+  btn.addEventListener("click", () => setThemePreference(btn.dataset.themeChoice));
 }
 
 themeToggleBtn.addEventListener("click", toggleTheme);
@@ -183,6 +261,37 @@ if (authThemeToggleBtn) {
   authThemeToggleBtn.addEventListener("click", toggleTheme);
 }
 applyTheme(document.documentElement.dataset.theme || "light");
+
+// --- Workspace Defaults (Page Size) ---
+function loadSavedPageSize() {
+  try {
+    const saved = localStorage.getItem(PAGE_SIZE_STORAGE_KEY);
+    if (saved && ["5", "10", "20", "50"].includes(saved)) {
+      pageSizeSelect.value = saved;
+      settingsPageSizeSelect.value = saved;
+      return;
+    }
+  } catch {
+    // Ignore storage errors.
+  }
+  settingsPageSizeSelect.value = pageSizeSelect.value;
+}
+
+settingsPageSizeSelect.addEventListener("change", () => {
+  const size = settingsPageSizeSelect.value;
+  try {
+    localStorage.setItem(PAGE_SIZE_STORAGE_KEY, size);
+  } catch {
+    // Ignore storage errors.
+  }
+  pageSizeSelect.value = size;
+  currentPage = 1;
+  if (currentUser) {
+    fetchTickets().catch(() => {});
+  }
+  showBanner(`Default page size set to ${size} tickets.`, "success");
+});
+loadSavedPageSize();
 
 // --- Helpers ---
 function showBanner(message, type = "success") {
@@ -322,6 +431,9 @@ function switchView(view) {
   for (const item of navItems) {
     item.classList.toggle("active", item.dataset.view === view);
   }
+  if (sidebarProfileBtn) {
+    sidebarProfileBtn.classList.toggle("active", view === "profile");
+  }
 
   const meta = VIEW_META[view] || VIEW_META.dashboard;
   viewTitleEl.textContent = meta.title;
@@ -337,16 +449,77 @@ for (const item of navItems) {
   item.addEventListener("click", () => switchView(item.dataset.view));
 }
 
+// Clicking the TIKUVO logo navigates back to the starting page (Dashboard / Login).
+if (brandHomeBtn) {
+  brandHomeBtn.addEventListener("click", () => {
+    switchView("dashboard");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+}
+if (authBrandBtn) {
+  authBrandBtn.addEventListener("click", () => setAuthMode("login"));
+}
+if (sidebarProfileBtn) {
+  sidebarProfileBtn.addEventListener("click", () => switchView("profile"));
+}
+if (profileOpenSettingsBtn) {
+  profileOpenSettingsBtn.addEventListener("click", () => switchView("settings"));
+}
+if (profileOpenTicketsBtn) {
+  profileOpenTicketsBtn.addEventListener("click", () => switchView("tickets"));
+}
+
 topbarNewTicketBtn.addEventListener("click", () => switchView("create"));
 viewAllTicketsBtn.addEventListener("click", () => switchView("tickets"));
 openAnalyticsLink.addEventListener("click", () => switchView("analytics"));
 
+function isMobileViewport() {
+  return window.matchMedia && window.matchMedia("(max-width: 900px)").matches;
+}
+
+function setDesktopSidebarCollapsed(collapsed) {
+  appWorkspace.classList.toggle("sidebar-collapsed", collapsed);
+  sidebarOpenBtn.setAttribute("aria-expanded", String(!collapsed));
+  if (sidebarCollapseBtn) {
+    sidebarCollapseBtn.setAttribute("aria-expanded", String(!collapsed));
+  }
+  try {
+    localStorage.setItem(SIDEBAR_STORAGE_KEY, collapsed ? "1" : "0");
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+function loadSidebarState() {
+  try {
+    const collapsed = localStorage.getItem(SIDEBAR_STORAGE_KEY) === "1";
+    appWorkspace.classList.toggle("sidebar-collapsed", collapsed);
+    sidebarOpenBtn.setAttribute("aria-expanded", String(!collapsed));
+    if (sidebarCollapseBtn) {
+      sidebarCollapseBtn.setAttribute("aria-expanded", String(!collapsed));
+    }
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+if (sidebarCollapseBtn) {
+  sidebarCollapseBtn.addEventListener("click", () => setDesktopSidebarCollapsed(true));
+}
+
 sidebarOpenBtn.addEventListener("click", () => {
-  sidebar.classList.add("open");
-  sidebarBackdrop.classList.remove("hidden");
+  if (isMobileViewport()) {
+    const willOpen = !sidebar.classList.contains("open");
+    sidebar.classList.toggle("open", willOpen);
+    sidebarBackdrop.classList.toggle("hidden", !willOpen);
+    sidebarOpenBtn.setAttribute("aria-expanded", String(willOpen));
+  } else {
+    setDesktopSidebarCollapsed(false);
+  }
 });
 sidebarCloseBtn.addEventListener("click", closeMobileSidebar);
 sidebarBackdrop.addEventListener("click", closeMobileSidebar);
+loadSidebarState();
 
 // --- Auth UI ---
 function setAuthMode(mode) {
@@ -396,12 +569,20 @@ function updateViewForAuth() {
   if (loggedIn) {
     const admin = isAdmin();
     currentUserEmailEl.textContent = currentUser.email;
-    userAvatarEl.textContent = currentUser.email.charAt(0).toUpperCase();
+    const initial = currentUser.email.charAt(0).toUpperCase();
+    userAvatarEl.textContent = initial;
+    profileAvatarLgEl.textContent = initial;
     currentUserRoleEl.textContent = currentUser.role;
     currentUserRoleEl.className = `badge badge-role-${currentUser.role}`;
+    profileUserEmailEl.textContent = currentUser.email;
+    profileUserCreatedEl.textContent = formatDate(currentUser.created_at);
+    profileRoleBadgeEl.textContent = currentUser.role;
+    profileRoleBadgeEl.className = `badge badge-role-${currentUser.role}`;
     navAnalytics.classList.toggle("hidden", !admin);
+    navGroupInsights.classList.toggle("hidden", !admin);
     dashboardAdminStrip.classList.toggle("hidden", !admin);
     cardTotalSubEl.textContent = admin ? "All tickets across workspace" : "Your submitted tickets";
+    syncThemeChoiceButtons(getThemePreference());
     switchView(currentView);
   } else {
     ticketsTbody.replaceChildren();
@@ -409,6 +590,7 @@ function updateViewForAuth() {
     destroyAllCharts();
     resetAiPreview();
     navAnalytics.classList.add("hidden");
+    navGroupInsights.classList.add("hidden");
     dashboardAdminStrip.classList.add("hidden");
   }
 }
@@ -537,7 +719,7 @@ authForm.addEventListener("submit", async (event) => {
   }
 });
 
-logoutBtn.addEventListener("click", async () => {
+async function handleSignOut(openForgotEmail = null) {
   try {
     await apiFetch("/auth/logout", { method: "POST" });
   } catch {
@@ -550,8 +732,69 @@ logoutBtn.addEventListener("click", async () => {
   currentView = "dashboard";
   closeDrawer();
   updateViewForAuth();
-  showBanner("Logged out successfully.", "success");
+  if (openForgotEmail) {
+    forgotEmailInput.value = openForgotEmail;
+    setAuthMode("forgot");
+    showBanner("Signed out. Request a reset code below.", "success");
+  } else {
+    showBanner("Signed out successfully.", "success");
+  }
+}
+
+function openConfirmModal({ title, message, confirmLabel, onConfirm }) {
+  confirmModalTitleEl.textContent = title;
+  confirmModalMessageEl.textContent = message;
+  confirmAcceptBtn.textContent = confirmLabel || "Confirm";
+  pendingConfirmAction = onConfirm;
+  confirmModalBackdrop.classList.remove("hidden");
+  confirmCancelBtn.focus();
+}
+
+function closeConfirmModal() {
+  pendingConfirmAction = null;
+  confirmModalBackdrop.classList.add("hidden");
+}
+
+confirmCancelBtn.addEventListener("click", closeConfirmModal);
+confirmModalBackdrop.addEventListener("click", (event) => {
+  if (event.target === confirmModalBackdrop) closeConfirmModal();
 });
+confirmAcceptBtn.addEventListener("click", () => {
+  const action = pendingConfirmAction;
+  closeConfirmModal();
+  if (typeof action === "function") action();
+});
+
+function confirmSignOut(openForgotEmail = null) {
+  if (openForgotEmail) {
+    openConfirmModal({
+      title: "Sign out and reset password?",
+      message:
+        "You will be signed out of your current session and taken to the email OTP password reset screen.",
+      confirmLabel: "Continue",
+      onConfirm: () => handleSignOut(openForgotEmail),
+    });
+    return;
+  }
+  openConfirmModal({
+    title: "Sign out of TIKUVO?",
+    message:
+      "Your current session token will be invalidated on the server. You will need to sign in again to access your tickets.",
+    confirmLabel: "Sign out",
+    onConfirm: () => handleSignOut(),
+  });
+}
+
+logoutBtn.addEventListener("click", () => confirmSignOut());
+if (sidebarSignoutBtn) {
+  sidebarSignoutBtn.addEventListener("click", () => confirmSignOut());
+}
+if (settingsResetPasswordBtn) {
+  settingsResetPasswordBtn.addEventListener("click", () => {
+    const email = currentUser ? currentUser.email : "";
+    confirmSignOut(email);
+  });
+}
 
 // --- Charts (Chart.js with clean offline bar-chart fallback) ---
 function destroyChart(key) {
@@ -789,6 +1032,10 @@ function updateTopCards(total, openCount, resolvedCount, criticalCount) {
   cardOpenTicketsEl.textContent = String(openCount);
   cardResolvedTicketsEl.textContent = String(resolvedCount);
   cardCriticalTicketsEl.textContent = String(criticalCount);
+  profileStatTotalEl.textContent = String(total);
+  profileStatOpenEl.textContent = String(openCount);
+  profileStatResolvedEl.textContent = String(resolvedCount);
+  profileStatCriticalEl.textContent = String(criticalCount);
 }
 
 async function fetchStats() {
@@ -1103,6 +1350,7 @@ drawerCloseBtn.addEventListener("click", closeDrawer);
 drawerBackdrop.addEventListener("click", closeDrawer);
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
+    closeConfirmModal();
     closeDrawer();
     closeMobileSidebar();
   }

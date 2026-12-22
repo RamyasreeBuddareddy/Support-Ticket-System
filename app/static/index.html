@@ -25,15 +25,21 @@
   <!-- AUTH VIEW (shown when logged out) -->
   <div id="auth-section" class="auth-shell">
     <div class="auth-topbar">
-      <div class="brand-lockup">
+      <button type="button" id="auth-brand-btn" class="brand-lockup brand-btn" aria-label="TIKUVO — Return to Login">
         <img src="/static/tikuvo-logo.svg" alt="TIKUVO logo" class="brand-logo-img" width="38" height="38" />
         <div>
           <span class="brand-name brand-wordmark">TIKUVO</span>
           <span class="brand-sub">Intelligent Support, Made Simple.</span>
         </div>
-      </div>
-      <button type="button" id="auth-theme-toggle-btn" class="btn btn-ghost btn-sm" aria-label="Toggle dark or light mode">
-        Dark Mode
+      </button>
+      <button type="button" id="auth-theme-toggle-btn" class="icon-btn theme-icon-btn" aria-label="Toggle dark or light mode" title="Toggle theme">
+        <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+        </svg>
       </button>
     </div>
 
@@ -125,44 +131,81 @@
     <!-- Sidebar navigation -->
     <aside id="sidebar" class="sidebar" aria-label="Primary navigation">
       <div class="sidebar-brand">
-        <div class="brand-lockup">
-          <img src="/static/tikuvo-logo.svg" alt="TIKUVO logo" class="brand-logo-img" width="36" height="36" />
+        <button type="button" id="brand-home-btn" class="brand-lockup brand-btn" aria-label="TIKUVO — Go to Dashboard">
+          <img src="/static/tikuvo-logo.svg" alt="TIKUVO logo" class="brand-logo-img" width="38" height="38" />
           <div class="brand-text">
             <span class="brand-name brand-wordmark">TIKUVO</span>
-            <span class="brand-sub">Intelligent Support, Made Simple.</span>
+            <span class="brand-sub">Intelligent Support</span>
           </div>
-        </div>
+        </button>
+        <button type="button" id="sidebar-collapse-btn" class="icon-btn sidebar-toggle-btn desktop-only" aria-label="Collapse sidebar" aria-controls="sidebar" aria-expanded="true" title="Collapse sidebar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="3"/>
+            <path d="M9 3v18"/>
+          </svg>
+        </button>
         <button type="button" id="sidebar-close-btn" class="icon-btn mobile-only" aria-label="Close navigation">&times;</button>
       </div>
 
       <nav class="sidebar-nav">
-        <button type="button" class="nav-item active" data-view="dashboard">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-          <span>Dashboard</span>
-        </button>
-        <button type="button" class="nav-item" data-view="tickets">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
-          <span>Tickets</span>
-        </button>
-        <button type="button" class="nav-item" data-view="create">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
-          <span>New Ticket</span>
-        </button>
-        <button type="button" id="nav-analytics" class="nav-item hidden" data-view="analytics">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16v-3"/></svg>
-          <span>Analytics</span>
-        </button>
+        <div class="nav-group">
+          <span class="nav-section-label">Workspace</span>
+          <button type="button" class="nav-item active" data-view="dashboard">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+            </span>
+            <span>Dashboard</span>
+          </button>
+          <button type="button" class="nav-item" data-view="tickets">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
+            </span>
+            <span>Tickets</span>
+          </button>
+          <button type="button" class="nav-item" data-view="create">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+            </span>
+            <span>New Ticket</span>
+          </button>
+        </div>
+
+        <div id="nav-group-insights" class="nav-group hidden">
+          <span class="nav-section-label">Insights</span>
+          <button type="button" id="nav-analytics" class="nav-item hidden" data-view="analytics">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16v-3"/></svg>
+            </span>
+            <span>Analytics</span>
+          </button>
+        </div>
+
+        <div class="nav-group nav-group-bottom">
+          <span class="nav-section-label">Account</span>
+          <button type="button" class="nav-item" data-view="settings">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </span>
+            <span>Settings</span>
+          </button>
+          <button type="button" id="sidebar-signout-btn" class="nav-item nav-item-danger">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            </span>
+            <span>Sign out</span>
+          </button>
+        </div>
       </nav>
 
       <div id="user-bar" class="sidebar-footer hidden">
-        <div class="user-profile">
+        <button type="button" id="sidebar-profile-btn" class="user-profile-card" aria-label="Open your profile">
           <div id="user-avatar" class="user-avatar" aria-hidden="true">U</div>
           <div class="user-meta">
             <span id="current-user-email" class="user-email"></span>
             <span id="current-user-role" class="badge"></span>
           </div>
-        </div>
-        <button type="button" id="logout-btn" class="btn btn-secondary btn-sm full-width">Logout</button>
+          <span class="profile-chevron" aria-hidden="true">&rsaquo;</span>
+        </button>
       </div>
     </aside>
 
@@ -170,8 +213,11 @@
     <div class="main-area">
       <header class="topbar">
         <div class="topbar-left">
-          <button type="button" id="sidebar-open-btn" class="icon-btn mobile-only" aria-label="Open navigation">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          <button type="button" id="sidebar-open-btn" class="icon-btn sidebar-toggle-btn" aria-label="Toggle sidebar" aria-controls="sidebar" aria-expanded="true" title="Toggle sidebar">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="3"/>
+              <path d="M9 3v18"/>
+            </svg>
           </button>
           <div>
             <h1 id="view-title" class="page-title">Dashboard</h1>
@@ -179,8 +225,14 @@
           </div>
         </div>
         <div class="topbar-right">
-          <button type="button" id="theme-toggle-btn" class="btn btn-ghost btn-sm" aria-label="Toggle dark or light mode">
-            Dark Mode
+          <button type="button" id="theme-toggle-btn" class="icon-btn theme-icon-btn" aria-label="Toggle dark or light mode" title="Toggle theme">
+            <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+            </svg>
           </button>
           <button type="button" id="topbar-new-ticket-btn" class="btn btn-primary btn-sm">+ New Ticket</button>
         </div>
@@ -585,6 +637,117 @@
             </div>
           </div>
         </section>
+
+        <!-- VIEW 5: SETTINGS (Preferences, Workspace & Security) -->
+        <section id="view-settings" class="view-panel hidden">
+          <div class="settings-grid">
+            <!-- Appearance -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Appearance</h2>
+                  <p class="card-sub">Choose how TIKUVO looks on this device.</p>
+                </div>
+              </div>
+              <div class="segmented-control" role="group" aria-label="Theme preference">
+                <button type="button" class="segment-btn" data-theme-choice="light">Light</button>
+                <button type="button" class="segment-btn" data-theme-choice="dark">Dark</button>
+                <button type="button" class="segment-btn" data-theme-choice="system">System</button>
+              </div>
+            </div>
+
+            <!-- Workspace Defaults -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Workspace Defaults</h2>
+                  <p class="card-sub">Preferences saved locally in your browser.</p>
+                </div>
+              </div>
+              <div class="form-group" style="margin-bottom: 0;">
+                <label for="settings-page-size">Default tickets per page</label>
+                <select id="settings-page-size">
+                  <option value="5">5 tickets per page</option>
+                  <option value="10">10 tickets per page</option>
+                  <option value="20">20 tickets per page</option>
+                  <option value="50">50 tickets per page</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Security & Session -->
+            <div class="card settings-span-2">
+              <div class="card-header">
+                <div>
+                  <h2>Security &amp; Session</h2>
+                  <p class="card-sub">Manage your password and active login tokens.</p>
+                </div>
+              </div>
+              <div class="settings-actions">
+                <button type="button" id="settings-reset-password-btn" class="btn btn-secondary btn-sm">Reset Password via Email</button>
+                <button type="button" id="logout-btn" class="btn btn-danger btn-sm">Sign out of all sessions</button>
+              </div>
+              <p class="hint" style="margin-top: 10px;">Signing out invalidates all previously issued JWT tokens on the server.</p>
+            </div>
+          </div>
+
+          <div class="card settings-brand-card">
+            <img src="/static/tikuvo-logo.svg" alt="TIKUVO logo" class="brand-logo-img" width="42" height="42" />
+            <div>
+              <strong>TIKUVO</strong> <span class="muted">(Ti-koo-vo)</span>
+              <p class="card-sub">Intelligent Support, Made Simple. AI-powered ticket management, sentiment insight, and intelligent triage.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 6: PROFILE (Opened from the sidebar email/profile card) -->
+        <section id="view-profile" class="view-panel hidden">
+          <div class="card profile-hero-card">
+            <div id="profile-avatar-lg" class="profile-avatar-lg" aria-hidden="true">U</div>
+            <div class="profile-hero-info">
+              <div class="profile-title-row">
+                <h2 id="profile-user-email">—</h2>
+                <span id="profile-role-badge" class="badge"></span>
+              </div>
+              <p class="card-sub">TIKUVO Account &middot; Member since <span id="profile-user-created">—</span></p>
+            </div>
+            <div class="profile-hero-actions">
+              <button type="button" id="profile-open-settings-btn" class="btn btn-secondary btn-sm">Edit Settings</button>
+              <button type="button" id="profile-open-tickets-btn" class="btn btn-primary btn-sm">My Tickets</button>
+            </div>
+          </div>
+
+          <div class="stat-cards-grid">
+            <article class="metric-card">
+              <div class="metric-top">
+                <span class="metric-label">Total Tickets</span>
+              </div>
+              <div id="profile-stat-total" class="metric-value">0</div>
+              <span class="metric-hint">Tickets accessible to your account</span>
+            </article>
+            <article class="metric-card">
+              <div class="metric-top">
+                <span class="metric-label">Open</span>
+              </div>
+              <div id="profile-stat-open" class="metric-value">0</div>
+              <span class="metric-hint">Currently awaiting resolution</span>
+            </article>
+            <article class="metric-card">
+              <div class="metric-top">
+                <span class="metric-label">Resolved</span>
+              </div>
+              <div id="profile-stat-resolved" class="metric-value">0</div>
+              <span class="metric-hint">Successfully completed</span>
+            </article>
+            <article class="metric-card metric-card-critical">
+              <div class="metric-top">
+                <span class="metric-label">Critical</span>
+              </div>
+              <div id="profile-stat-critical" class="metric-value">0</div>
+              <span class="metric-hint">High-impact or security issues</span>
+            </article>
+          </div>
+        </section>
       </main>
       <footer class="app-footer">
         <div class="footer-brand">
@@ -610,6 +773,21 @@
     </div>
     <div id="drawer-body" class="drawer-body"></div>
   </aside>
+
+  <!-- SIGN OUT CONFIRMATION MODAL -->
+  <div id="confirm-modal-backdrop" class="modal-backdrop hidden">
+    <div id="confirm-modal" class="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-message">
+      <div class="modal-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      </div>
+      <h2 id="confirm-modal-title">Sign out of TIKUVO?</h2>
+      <p id="confirm-modal-message" class="card-sub">Your current session will be invalidated on the server. You will need to sign in again to access your tickets.</p>
+      <div class="modal-actions">
+        <button type="button" id="confirm-cancel-btn" class="btn btn-secondary btn-sm">Cancel</button>
+        <button type="button" id="confirm-accept-btn" class="btn btn-danger btn-sm">Sign out</button>
+      </div>
+    </div>
+  </div>
 
   <script src="/static/app.js"></script>
 </body>
