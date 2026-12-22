@@ -1,5 +1,6 @@
 /*
- * Support Ticket Triage System - Enterprise SaaS Frontend
+ * TIKUVO — Intelligent Support, Made Simple.
+ * Enterprise SaaS Frontend (XSS-safe DOM rendering)
  *
  * Security note: All dynamic/user-supplied text is rendered using DOM APIs
  * (document.createElement + textContent) instead of innerHTML so that HTML
@@ -18,19 +19,19 @@ const THEME_STORAGE_KEY = "theme";
 const VIEW_META = {
   dashboard: {
     title: "Dashboard",
-    subtitle: "Real-time overview of support ticket triage and sentiment.",
+    subtitle: "TIKUVO workspace — intelligent support, sentiment insight, and faster resolution.",
   },
   tickets: {
     title: "Tickets",
-    subtitle: "Search, filter, paginate, and inspect full ticket details.",
+    subtitle: "Search, filter, paginate, and inspect full ticket details in TIKUVO.",
   },
   create: {
     title: "New Ticket",
-    subtitle: "Submit a complaint for instant AI summarization, sentiment, and priority triage.",
+    subtitle: "Submit a complaint for instant TIKUVO AI summarization, sentiment, and priority triage.",
   },
   analytics: {
     title: "Analytics",
-    subtitle: "Interactive trends, category volume, priority breakdown, and sentiment insights.",
+    subtitle: "TIKUVO insights — trends, category volume, priority breakdown, and customer sentiment.",
   },
 };
 
@@ -368,13 +369,13 @@ function setAuthMode(mode) {
   tabRegister.setAttribute("aria-selected", String(isRegister));
 
   if (isLogin) {
-    authHeading.textContent = "Sign in to your account";
-    authSubheading.textContent = "Enter your credentials to access your support workspace.";
+    authHeading.textContent = "Sign in to TIKUVO";
+    authSubheading.textContent = "Enter your credentials to access your TIKUVO support workspace.";
     authSubmitBtn.textContent = "Login";
     authPasswordInput.autocomplete = "current-password";
   } else if (isRegister) {
-    authHeading.textContent = "Create a user account";
-    authSubheading.textContent = "Submit and track your support tickets with AI triage.";
+    authHeading.textContent = "Create your TIKUVO account";
+    authSubheading.textContent = "Intelligent Support, Made Simple — submit and track tickets with AI.";
     authSubmitBtn.textContent = "Register";
     authPasswordInput.autocomplete = "new-password";
   } else if (isForgot) {
@@ -526,7 +527,7 @@ authForm.addEventListener("submit", async (event) => {
     currentView = "dashboard";
     authForm.reset();
     updateViewForAuth();
-    showBanner(`Welcome back, ${currentUser.email}!`, "success");
+    showBanner(`Welcome to TIKUVO, ${currentUser.email}!`, "success");
     await refreshAll();
   } catch (err) {
     showBanner(err.message || "Authentication failed.", "error");
@@ -955,7 +956,7 @@ function openTicketDrawer(ticket) {
 
   // AI Summary
   const sumSec = createElement("div", "detail-section");
-  sumSec.appendChild(createElement("h3", "", "AI-Generated Summary"));
+  sumSec.appendChild(createElement("h3", "", "TIKUVO AI Summary"));
   sumSec.appendChild(createElement("div", "summary-callout", ticket.summary));
   drawerBodyEl.appendChild(sumSec);
 
@@ -1256,7 +1257,7 @@ function renderAiPreviewResult(ticket) {
 
   // AI-generated summary
   const summarySec = createElement("div", "detail-section");
-  summarySec.appendChild(createElement("h3", "", "AI-Generated Summary"));
+  summarySec.appendChild(createElement("h3", "", "TIKUVO AI Summary"));
   summarySec.appendChild(createElement("div", "summary-callout", ticket.summary));
   aiPreviewResultEl.appendChild(summarySec);
 

@@ -332,8 +332,10 @@ def test_timestamps_include_utc_timezone_marker(
 def test_frontend_and_static_assets_served(client: TestClient) -> None:
     page = client.get("/")
     assert page.status_code == 200
-    assert "Support Ticket Triage System" in page.text
+    assert "TIKUVO" in page.text
+    assert "Intelligent Support, Made Simple." in page.text
     assert "theme-toggle-btn" in page.text
+    assert client.get("/static/tikuvo-logo.svg").status_code == 200
     assert client.get("/static/styles.css").status_code == 200
     js = client.get("/static/app.js")
     assert js.status_code == 200

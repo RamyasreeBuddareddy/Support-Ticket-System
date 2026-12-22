@@ -25,14 +25,15 @@ def send_reset_otp_email(to_email: str, otp_code: str) -> None:
         raise RuntimeError("SMTP is not configured. Check SMTP_* values in .env.")
 
     message = EmailMessage()
-    message["Subject"] = "Your Password Reset Code"
+    message["Subject"] = "Your TIKUVO Password Reset Code"
     message["From"] = config.SMTP_FROM.strip()
     message["To"] = to_email
     message.set_content(
         "Hello,\n\n"
-        f"Your password reset code is: {otp_code}\n\n"
+        f"Your TIKUVO password reset code is: {otp_code}\n\n"
         f"This code expires in {config.OTP_EXPIRE_MINUTES} minutes and can only be used once.\n"
-        "If you did not request a password reset, you can safely ignore this email.\n"
+        "If you did not request a password reset, you can safely ignore this email.\n\n"
+        "— TIKUVO · Intelligent Support, Made Simple.\n"
     )
 
     tls_context = ssl.create_default_context()

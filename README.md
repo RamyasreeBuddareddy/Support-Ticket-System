@@ -1,6 +1,12 @@
-# Support Ticket Triage System
+# TIKUVO
 
-A full-stack support ticket triage application built with **FastAPI**, **SQLAlchemy + SQLite**, **Groq API**, **JWT + bcrypt auth**, and plain **HTML/CSS/JavaScript**.
+<p>
+  <img src="app/static/tikuvo-logo.svg" alt="TIKUVO Logo" width="48" height="48" />
+</p>
+
+**Intelligent Support, Made Simple.** *(pronounced Ti-koo-vo)*
+
+TIKUVO is an AI-powered support ticket management and intelligent triage system built with **FastAPI**, **SQLAlchemy + SQLite**, **Groq API**, **JWT + bcrypt auth**, and plain **HTML/CSS/JavaScript**.
 
 Users register/log in and submit support complaints. On creation, the backend uses Groq AI to generate a **2-line summary**, **category** (`Billing`, `Technical`, `Account`, `Delivery`, `Other`), and **priority** (`Low`, `Medium`, `High`). If the API key is missing, the request times out, or the AI returns invalid output, the system falls back to keyword rules and marks the ticket as `rule-based`.
 

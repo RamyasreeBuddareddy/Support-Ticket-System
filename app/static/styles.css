@@ -176,32 +176,69 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
 
-.brand-icon {
-  width: 36px;
-  height: 36px;
+.brand-logo-img {
   border-radius: 10px;
-  background: linear-gradient(135deg, #4f46e5, #6366f1);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   flex-shrink: 0;
+  display: block;
+  box-shadow: 0 2px 8px rgba(79, 70, 229, 0.28);
+}
+
+.brand-text {
+  min-width: 0;
 }
 
 .brand-name {
   display: block;
-  font-weight: 700;
-  font-size: 1rem;
-  letter-spacing: -0.02em;
+  font-weight: 800;
+  font-size: 1.05rem;
+  letter-spacing: 0.06em;
+  line-height: 1.15;
+  color: var(--text);
 }
 
 .brand-sub {
   display: block;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
+  font-weight: 500;
   color: var(--muted);
-  margin-top: -2px;
+  margin-top: 2px;
+  line-height: 1.2;
+}
+
+.auth-footer,
+.app-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.auth-footer {
+  margin-top: 28px;
+}
+
+.app-footer {
+  justify-content: space-between;
+  padding: 16px 28px 24px;
+  border-top: 1px solid var(--border);
+  margin-top: auto;
+}
+
+.footer-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+}
+
+.footer-brand img {
+  border-radius: 6px;
 }
 
 /* --- Auth Screen --- */
@@ -1541,6 +1578,12 @@ select:focus {
 
   .content {
     padding: 18px 16px 40px;
+  }
+
+  .app-footer {
+    padding: 14px 16px 20px;
+    justify-content: center;
+    text-align: center;
   }
 
   .dashboard-charts-row,

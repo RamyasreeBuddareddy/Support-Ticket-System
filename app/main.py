@@ -26,8 +26,8 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
 
 
 app = FastAPI(
-    title="Support Ticket Triage System",
-    description="Submit, triage, filter, track history, and manage support tickets with auth & roles.",
+    title="TIKUVO",
+    description="Intelligent Support, Made Simple. AI-powered support ticket management and intelligent triage API.",
     version="2.0.0",
     lifespan=lifespan,
 )
