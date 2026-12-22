@@ -8,7 +8,7 @@
 
 TIKUVO is an AI-powered support ticket management and intelligent triage system built with **FastAPI**, **SQLAlchemy + SQLite**, **Groq API**, **JWT + bcrypt auth**, and plain **HTML/CSS/JavaScript**.
 
-Users register/log in and submit support complaints. On creation, the backend uses Groq AI to generate a **2-line summary**, **category** (`Billing`, `Technical`, `Account`, `Delivery`, `Other`), and **priority** (`Low`, `Medium`, `High`). If the API key is missing, the request times out, or the AI returns invalid output, the system falls back to keyword rules and marks the ticket as `rule-based`.
+Users register/log in and submit support complaints. On creation, the backend uses Groq AI to generate a **2-line summary**, **category** (`Billing`, `Technical`, `Account`, `Delivery`, `Other`), **sentiment** (`Positive`, `Neutral`, `Negative`), **customer emotion** (`Happy`, `Satisfied`, `Neutral`, `Frustrated`, `Angry`, `Worried`), optional **sentiment score** (`-1.0` to `1.0`), and **priority** (`Low`, `Medium`, `High`, `Critical` — driven by issue impact and security risk, not sentiment alone). If the API key is missing, the request times out, or the AI returns invalid output, the system falls back to keyword rules and marks the ticket as `rule-based`.
 
 ---
 
@@ -33,38 +33,50 @@ Users register/log in and submit support complaints. On creation, the backend us
 ## Folder Structure
 
 ```text
-support-ticket-triage/
+Support ticket/
 ├── app/
+│   ├── __init__.py
 │   ├── main.py                  # FastAPI app, startup migration, static serving
-│   ├── config.py                # Loads .env settings (Groq + JWT)
+│   ├── config.py                # Loads .env settings (Groq, JWT, SMTP)
 │   ├── database.py              # SQLAlchemy engine, SQLite FK pragma, safe migrations
 │   ├── models/
-│   │   ├── user.py              # User ORM model (role, token_version)
-│   │   ├── ticket.py            # Ticket ORM model (nullable user_id for legacy rows)
-│   │   └── ticket_history.py    # TicketHistory audit log model
+│   │   ├── __init__.py
+│   │   ├── password_reset.py    # PasswordResetOTP model (hashed 6-digit OTPs)
+│   │   ├── ticket.py            # Ticket ORM model (sentiment, Critical priority, nullable user_id)
+│   │   ├── ticket_history.py    # TicketHistory audit log model
+│   │   └── user.py              # User ORM model (role, token_version)
 │   ├── schemas/
-│   │   ├── auth.py              # Register/login/user/token Pydantic schemas
-│   │   └── ticket.py            # Ticket, history, pagination, stats, triage schemas
+│   │   ├── __init__.py
+│   │   ├── auth.py              # Register/login/forgot/reset/user/token Pydantic schemas
+│   │   └── ticket.py            # Ticket, history, pagination, sentiment, stats, triage schemas
 │   ├── routes/
-│   │   ├── auth.py              # /auth/register, /login, /logout, /me
-│   │   └── tickets.py           # RBAC-protected /tickets CRUD, history, pagination, /stats
+│   │   ├── __init__.py
+│   │   ├── auth.py              # /auth/register, /login, /logout, /me, /forgot-password, /reset-password
+│   │   └── tickets.py           # RBAC-protected /tickets CRUD, summary, history, pagination, /stats
 │   ├── services/
+│   │   ├── __init__.py
+│   │   ├── ai_triage.py         # Groq API client with timeout & Pydantic JSON validation
 │   │   ├── auth.py              # bcrypt hashing, PyJWT tokens, auth/admin dependencies
-│   │   ├── ai_triage.py         # Groq API client with timeout & JSON validation
-│   │   ├── fallback_triage.py   # Keyword-based rules & 2-line summary
+│   │   ├── email_service.py     # SMTP TLS sender for password reset OTP emails
+│   │   ├── fallback_triage.py   # Keyword-based rules for category, sentiment, emotion & priority
+│   │   ├── password_reset.py    # OTP generation, HMAC-SHA256 hashing, rate limiting
 │   │   └── triage.py            # AI-first orchestrator with fallback
 │   └── static/
-│       ├── index.html           # Auth screen, dashboard, ticket list, pagination
-│       ├── styles.css           # Light/dark CSS variables & responsive layout
-│       └── app.js               # Auth client, theme toggle, paging, XSS-safe DOM rendering
+│       ├── index.html           # Auth, sidebar shell, dashboard, tickets, new ticket, analytics, settings, profile
+│       ├── styles.css           # Light/dark CSS variables, SaaS theme & responsive layout
+│       ├── app.js               # Auth client, Chart.js analytics, drawer, modals, XSS-safe DOM rendering
+│       └── tikuvo-logo.svg      # Brand logo and favicon
 ├── scripts/
 │   ├── create_admin.py          # Interactive CLI to create an admin (no hard-coded password)
 │   ├── evaluate_accuracy.py     # Separate AI vs. rule-based CSV category accuracy report
 │   └── labelled_tickets.csv     # Header-only template for your own labelled tickets
 ├── tests/
+│   ├── __init__.py
 │   ├── conftest.py              # Isolated in-memory SQLite + auth header fixtures
 │   ├── test_auth_and_roles.py   # Register/login/logout, JWT expiry, RBAC, migration tests
-│   ├── test_tickets_api.py      # CRUD, history, pagination, UTC timezone, stats tests
+│   ├── test_password_reset.py   # Hashed OTP, expiry, 5-attempt lockout, rate limit, mocked SMTP tests
+│   ├── test_sentiment.py        # Sentiment, emotion, Critical priority, summary, stats & migration tests
+│   ├── test_tickets_api.py      # CRUD, history, pagination, UTC timezone, stats & asset tests
 │   └── test_triage_fallback.py  # Mocked AI success, failure, timeout, and rule tests
 ├── .env.example
 ├── .gitignore
@@ -87,12 +99,25 @@ pip install -r requirements.txt
 Configure `.env` (copy from `.env.example` if needed — never commit `.env`):
 
 ```env
+# Groq AI configuration
 GROQ_API_KEY=your_groq_api_key
-GROQ_MODEL=llama-3.1-8b-instant
+GROQ_MODEL=openai/gpt-oss-20b
 GROQ_TIMEOUT_SECONDS=10
+
+# SQLite database URL
 DATABASE_URL=sqlite:///./tickets.db
+
+# JWT authentication
 JWT_SECRET_KEY=replace_with_a_long_random_secret_key
 JWT_EXPIRE_MINUTES=60
+
+# SMTP settings for "Forgot password" email OTP (uses TLS / STARTTLS)
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=your_smtp_username
+SMTP_PASSWORD=your_smtp_password_or_app_password
+SMTP_FROM=your_sender_email@example.com
+SMTP_TIMEOUT_SECONDS=10
 ```
 
 Create your first admin account (password prompt is hidden and never hard-coded):

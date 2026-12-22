@@ -10,7 +10,7 @@ DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///./tickets.db")
 
 # Groq settings (AI ticket triage).
 GROQ_API_KEY: str = os.getenv("GROQ_API_KEY", "")
-GROQ_MODEL: str = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
+GROQ_MODEL: str = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 GROQ_TIMEOUT_SECONDS: float = float(os.getenv("GROQ_TIMEOUT_SECONDS", "10"))
 
 # JWT authentication settings (secret MUST come from .env, never hard-coded).
